@@ -8,6 +8,12 @@
 <title>Night Bazaar Auto Drift</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --safe-b: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    --pad: clamp(52px, 15vw, 68px);
+    --pad-small: clamp(46px, 12.5vw, 58px);
+    --pad-gap: clamp(8px, 2.4vw, 12px);
+  }
   html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#070b1c; }
   body { font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; color:#f4ecd8; user-select:none; -webkit-user-select:none; touch-action:none; }
   #game { position:fixed; inset:0; }
@@ -22,25 +28,27 @@
   #timePlate { text-align:center; }
   #timeVal.low { color:#ff5d5d; }
   #rightHud { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
-  .hudBtns { display:flex; gap:8px; pointer-events:auto; }
+  .hudBtns { display:flex; gap:8px; pointer-events:auto; flex-wrap:wrap; justify-content:flex-end; }
   button { font:inherit; cursor:pointer; }
   .iconBtn { min-height:40px; padding:8px 14px; border-radius:10px; border:1px solid rgba(255,196,86,.5);
     background:rgba(8,12,30,.72); color:#ffe9b8; font-weight:700; font-size:13px; }
   .iconBtn:active { background:rgba(255,150,40,.35); }
+  .iconBtn:disabled { opacity:.45; cursor:default; }
   #quality { font-size:11px; color:#9fb4e8; text-align:right; }
-  #speedo { right:16px; bottom:calc(118px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); text-align:right; }
+  #speedo { right:16px; bottom:calc(var(--pad) + 52px + var(--safe-b)); text-align:right; }
   #speedVal { font-size:34px; }
   #driftTag { position:fixed; left:50%; top:22%; transform:translateX(-50%) rotate(-3deg); z-index:5;
     font-size:clamp(22px,5vw,40px); font-weight:900; letter-spacing:.08em; color:#ffd23e;
     text-shadow:0 0 18px rgba(255,140,0,.9), 0 2px 0 #7a2d00; opacity:0; transition:opacity .15s; pointer-events:none; }
   #fareMsg { position:fixed; left:50%; top:31%; transform:translateX(-50%); z-index:5; font-size:17px; font-weight:700;
     color:#8ff5d2; text-shadow:0 0 12px rgba(0,255,190,.7); opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
-  .touch { position:fixed; z-index:6; display:flex; gap:12px; bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+  .touch { position:fixed; z-index:6; display:flex; gap:var(--pad-gap); bottom:calc(16px + var(--safe-b)); }
   #steerPad { left:16px; }
   #pedalPad { right:16px; align-items:flex-end; }
-  .padBtn { width:68px; height:68px; border-radius:50%; border:2px solid rgba(255,220,150,.55);
+  .padBtn { width:var(--pad); height:var(--pad); flex:none; border-radius:50%; border:2px solid rgba(255,220,150,.55);
     background:rgba(10,14,36,.55); color:#ffe9b8; font-size:26px; font-weight:800; backdrop-filter:blur(4px); touch-action:none; }
-  .padBtn.small { width:58px; height:58px; font-size:11px; letter-spacing:.06em; }
+  .padBtn.small { width:var(--pad-small); height:var(--pad-small); padding:0; white-space:nowrap;
+    font-size:clamp(9px, 2.7vw, 11px); letter-spacing:.02em; }
   .padBtn.on { background:rgba(255,150,40,.55); }
   #driftBtn { border-color:rgba(255,122,217,.8); color:#ffd7f2; }
   #driftBtn.on { background:rgba(255,60,180,.5); }
@@ -81,24 +89,36 @@
     background:rgba(8,12,30,.92); white-space:nowrap; overflow:hidden;
     display:flex; align-items:center; justify-content:space-between; gap:6px; }
   #mapInfo.active { color:#8fc2ff; font-weight:700; }
-  #mapJobBtn { border:1px solid rgba(140,194,255,.7); background:rgba(47,123,255,.28);
+  #mapInfoText { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  #mapJobBtn { flex:none; border:1px solid rgba(140,194,255,.7); background:rgba(47,123,255,.28);
     color:#cfe5ff; border-radius:7px; font-size:11px; font-weight:800; padding:3px 8px; }
   #mapJobBtn:active { background:rgba(47,123,255,.6); }
   #miniMap:focus-visible, #bigMap:focus-visible { outline:2px solid #8fc2ff; outline-offset:-2px; }
   #scorePlate { position:fixed; top:230px; left:12px; z-index:5; }
   #hornBtn { position:fixed; left:16px; z-index:6;
-    bottom:calc(100px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+    bottom:calc(var(--pad) + 30px + var(--safe-b)); }
   #topbar { padding-left:226px; }
   #timePlate { position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:5; }
   #rightHud { margin-left:auto; }
   #mapOverlay { z-index:12; background:rgba(4,6,20,.8); }
-  .mapCard { width:min(94vw, 760px); background:rgba(9,12,32,.94);
+  .mapCard { width:min(80vw, 920px); background:rgba(9,12,32,.94);
     border:1px solid rgba(255,196,86,.45); border-radius:18px; padding:14px;
     box-shadow:0 24px 60px rgba(0,0,0,.6); }
-  .mapCardHead { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
+  .mapCardHead { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+  .bigMapBtns { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .bigMapBtns .iconBtn { min-height:36px; padding:7px 11px; }
+  #missionPlate { position:fixed; top:104px; left:50%; transform:translateX(-50%); z-index:5;
+    text-align:center; max-width:min(92vw, 520px); pointer-events:none; }
+  #missionTitle { font-size:15px; font-weight:800; color:#ffe9b8; }
+  #missionDesc { font-size:12px; color:#cfd6f2; margin-top:1px; }
+  .modeBtns { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
+  .modeBtns .bigBtn { margin-top:0; }
+  .modeBtns small { display:block; font-size:12px; font-weight:700; opacity:.75; margin-top:2px; }
+  .freeBtn { color:#eaf2ff; background:linear-gradient(180deg,#2f7bff,#1c4fd6);
+    box-shadow:0 8px 26px rgba(47,123,255,.4); }
   .mapCardHead h2 { margin:0; font-size:19px; }
   .mapCard p { margin:9px 0 0; font-size:13px; color:#9fb4e8; }
-  #bigMap { display:block; width:100%; height:min(64vh, 600px); border-radius:12px;
+  #bigMap { display:block; width:100%; height:min(72vh, 720px); border-radius:12px;
     touch-action:none; cursor:grab; }
   #bigMap:active { cursor:grabbing; }
   @media (max-width:640px) {
@@ -113,6 +133,88 @@
     #timePlate .value { font-size:21px; }
     .iconBtn { padding:7px 9px; font-size:12px; min-height:36px; }
     #quality { display:none; }
+    .mapCard { width:92vw; padding:10px; }
+    #bigMap { height:min(66vh, 560px); }
+    #missionPlate { top:92px; padding:6px 10px; }
+    #missionTitle { font-size:13px; }
+    #missionDesc { font-size:11px; }
+  }
+
+  /* phones, portrait: compact map + time on the left, buttons in a
+     2x2 grid on the right, pads sized to the viewport so the steer
+     and pedal clusters never meet in the middle */
+  @media (max-width:700px) and (orientation:portrait) {
+    :root { --pad: clamp(48px, 14.5vw, 60px); --pad-small: clamp(44px, 12vw, 54px); }
+    #mapWrap { width:106px; top:10px; left:10px; }
+    #miniMap { height:94px; }
+    #mapInfo { height:24px; font-size:9.5px; padding:3px 5px 3px 7px; }
+    #mapJobBtn { font-size:10px; padding:2px 6px; }
+    .mapBtn { width:25px; height:25px; font-size:13px; }
+    #mapZoomIn, #mapZoomOut, #mapRecenterBtn { display:none; }
+    #scorePlate { top:136px; left:10px; width:106px; padding:5px 9px; }
+    #scorePlate .value { font-size:18px; }
+    #scorePlate .label { font-size:8.5px; }
+    #topbar { padding:10px 10px 10px 124px; }
+    #timePlate { top:10px; left:124px; transform:none; padding:5px 9px; min-width:62px; }
+    #timePlate .value { font-size:20px; }
+    #timePlate .sub { font-size:10.5px; }
+    .hudBtns { display:grid; grid-template-columns:1fr 1fr; gap:6px; width:min(46vw, 172px); }
+    .iconBtn { min-height:34px; padding:6px 7px; font-size:11.5px; white-space:nowrap; }
+    #missionPlate { top:94px; left:124px; right:10px; transform:none;
+      max-width:none; text-align:left; padding:6px 10px; }
+    #steerPad { left:12px; }
+    #pedalPad { right:12px; }
+    #hornBtn { left:12px; }
+    #speedo { right:12px; padding:5px 10px; }
+    #speedVal { font-size:24px; }
+    .card { padding:20px 18px 18px; }
+    .card h1 { font-size:32px; }
+    .card p { font-size:13.5px; }
+    .modeBtns .bigBtn { font-size:16px; padding:13px 8px; }
+  }
+  @media (max-width:380px) and (orientation:portrait) {
+    #mapWrap { width:96px; }
+    #scorePlate { width:96px; }
+    #topbar { padding-left:114px; }
+    #timePlate { left:114px; min-width:56px; }
+    #missionPlate { left:114px; }
+    .iconBtn { font-size:10.5px; padding:6px 5px; }
+    .hudBtns { width:min(44vw, 158px); }
+  }
+
+  /* phones, landscape: short screen, everything shrinks vertically */
+  @media (orientation:landscape) and (max-height:540px) {
+    :root { --pad: clamp(50px, 11vh, 60px); --pad-small: clamp(44px, 9.5vh, 54px); }
+    #mapWrap { width:124px; top:8px; left:8px; }
+    #miniMap { height:82px; }
+    #mapInfo { height:23px; font-size:9.5px; padding:3px 5px 3px 7px; }
+    .mapBtn { width:24px; height:24px; font-size:12px; }
+    #mapZoomIn, #mapZoomOut, #mapRecenterBtn { display:none; }
+    #scorePlate { top:122px; left:8px; padding:4px 9px; }
+    #scorePlate .value { font-size:17px; }
+    #topbar { padding:8px 10px 8px 142px; }
+    #timePlate { top:8px; padding:4px 10px; }
+    #timePlate .value { font-size:19px; }
+    #timePlate .sub { font-size:10.5px; }
+    .iconBtn { min-height:33px; padding:6px 9px; font-size:11.5px; }
+    #quality { font-size:10px; }
+    #missionPlate { top:78px; max-width:min(56vw, 460px); padding:5px 10px; }
+    #missionTitle { font-size:13px; }
+    #missionDesc { font-size:11px; }
+    #steerPad { left:12px; }
+    #pedalPad { right:12px; }
+    #hornBtn { left:12px; }
+    #speedo { right:12px; padding:4px 10px; }
+    #speedVal { font-size:23px; }
+    .overlay { padding:10px; }
+    .card { padding:16px 20px 14px; max-height:94vh; overflow-y:auto; }
+    .card h1 { font-size:30px; }
+    .card p { font-size:13px; margin:5px 0; }
+    .keys { margin:8px 0 2px; }
+    .modeBtns { margin-top:10px; }
+    .modeBtns .bigBtn { font-size:16px; padding:11px 8px; }
+    .mapCard { width:min(86vw, 920px); }
+    #bigMap { height:min(66vh, 560px); }
   }
 </style>
 </head>
@@ -120,7 +222,7 @@
 <div id="game"></div>
 
 <div id="mapWrap">
-  <canvas id="miniMap" tabindex="0" role="button" aria-label="Town map. Drag to pan, pinch or scroll to zoom, tap to set a destination."></canvas>
+  <canvas id="miniMap" tabindex="0" role="button" aria-label="Town map. Tap to open the big town map. Drag to pan, pinch to zoom."></canvas>
   <div class="mapBtns">
     <button class="mapBtn" id="mapExpandBtn" aria-label="Open big map">&#9974;</button>
     <button class="mapBtn" id="mapZoomIn" aria-label="Zoom map in">+</button>
@@ -128,7 +230,7 @@
     <button class="mapBtn" id="mapRecenterBtn" aria-label="Centre map on the auto">&#8857;</button>
     <button class="mapBtn hidden" id="mapClearBtn" aria-label="Clear destination">&times;</button>
   </div>
-  <div id="mapInfo"><span id="mapInfoText">Tap map to mark</span><button id="mapJobBtn" aria-label="Random destination job">&#9873; Job</button></div>
+  <div id="mapInfo"><span id="mapInfoText">Tap map</span><button id="mapJobBtn" aria-label="Random destination job">&#9873; Job</button></div>
 </div>
 
 <div class="plate" id="scorePlate">
@@ -139,17 +241,24 @@
 
 <div class="hud" id="topbar">
   <div class="plate" id="timePlate">
-    <div class="label">Time</div>
+    <div class="label" id="timeLabel">Time</div>
     <div class="value" id="timeVal">120</div>
     <div class="sub" id="fareVal">Fares: 0</div>
   </div>
   <div id="rightHud">
     <div class="hudBtns">
       <button class="iconBtn" id="muteBtn" aria-label="Toggle sound">Sound on</button>
+      <button class="iconBtn" id="fxBtn" aria-label="Effects mode: auto, full or performance">FX: Auto</button>
+      <button class="iconBtn" id="modeBtn" aria-label="Switch game mode">Mission</button>
       <button class="iconBtn" id="restartBtn">Restart</button>
     </div>
     <div id="quality">Effects: full</div>
   </div>
+</div>
+
+<div class="plate hidden" id="missionPlate">
+  <div id="missionTitle"></div>
+  <div id="missionDesc"></div>
 </div>
 
 <div id="driftTag">DRIFT!</div>
@@ -180,21 +289,27 @@
     <div class="keys">
       <span class="key">&#8593; accelerate</span><span class="key">&#8595; brake</span>
       <span class="key">&#8592; &#8594; steer</span><span class="key">Space drift</span>
-      <span class="key">H horn</span><span class="key">M big map</span><span class="key">R restart</span>
+      <span class="key">H horn</span><span class="key">M big map</span><span class="key">R restart</span><span class="key">F effects</span>
     </div>
-    <p style="font-size:13px;color:#9fb4e8">Tap the map (top-left) to drop a destination and
-       follow the blue route. Drag it to pan, pinch or scroll to zoom.
-       On a phone, use the on-screen pedals.</p>
-    <button class="bigBtn" id="startBtn">Start the auto</button>
+    <p style="font-size:13px;color:#9fb4e8">Tap the map (top-left) to open the whole town:
+       pinch to zoom, drag to pan, tap a street to mark your destination and
+       follow the blue route. On a phone, use the on-screen pedals.</p>
+    <div class="modeBtns">
+      <button class="bigBtn" id="startBtn">Mission<small>chained jobs against the clock</small></button>
+      <button class="bigBtn freeBtn" id="freeBtn">Free Play<small>no clock, just drift the town</small></button>
+    </div>
   </div>
 </div>
 
 <div class="overlay hidden" id="endCard">
   <div class="card">
-    <h1><span class="amber">Meter down.</span></h1>
+    <h1><span class="amber" id="endTitle">Meter down.</span></h1>
     <div id="finalScore">0</div>
     <p id="finalStats"></p>
-    <button class="bigBtn" id="againBtn">Drive again</button>
+    <div class="modeBtns">
+      <button class="bigBtn" id="againBtn">Retry missions</button>
+      <button class="bigBtn freeBtn" id="switchBtn">Free Play</button>
+    </div>
   </div>
 </div>
 
@@ -202,11 +317,19 @@
   <div class="mapCard">
     <div class="mapCardHead">
       <h2>Old Town</h2>
-      <button class="iconBtn" id="mapCloseBtn">Back to driving</button>
+      <div class="bigMapBtns">
+        <button class="iconBtn" id="bigZoomOut" aria-label="Zoom map out">&minus;</button>
+        <button class="iconBtn" id="bigZoomIn" aria-label="Zoom map in">+</button>
+        <button class="iconBtn" id="bigCentreBtn" aria-label="Centre map on the auto">&#8857; Auto</button>
+        <button class="iconBtn" id="bigFitBtn" aria-label="Fit whole town">&#9974; Town</button>
+        <button class="iconBtn" id="bigClearBtn" aria-label="Clear destination">&times; Pin</button>
+        <button class="iconBtn" id="mapCloseBtn">Back to driving</button>
+      </div>
     </div>
-    <canvas id="bigMap" tabindex="0" role="button" aria-label="Big town map. Drag to pan, pinch or scroll to zoom, tap to set a destination."></canvas>
-    <p>Drag to move the map, pinch or scroll to zoom, tap a street to mark your
-       destination. The blue route follows the roads. The game waits while the map is open.</p>
+    <canvas id="bigMap" tabindex="0" role="button" aria-label="Big town map. Pinch or scroll to zoom, drag to pan, tap a street to mark a destination, double tap to zoom in."></canvas>
+    <p>Pinch to zoom, drag to pan, tap a street to mark your destination,
+       double-tap to zoom in. The blue route follows the roads.
+       The game waits while the map is open.</p>
   </div>
 </div>
 
@@ -7201,6 +7324,7 @@ var destination = null;       // {x,z}
 var route = null;             // {points, dist}
 var routeTimer = 0;
 var mapView = { cx:0, cz:24, scale:0.95, follow:true };
+var bigView = { cx:0, cz:0, scale:1, follow:false };
 var mapOpen = false;
 var destMarker = new THREE.Group();
 var destPin = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.4, 20),
@@ -7305,10 +7429,10 @@ function updateDestInfo(){
   var text = document.getElementById('mapInfoText');
   if (!info || !text) return;
   if (destination && route){
-    text.textContent = 'Route: ' + Math.round(route.dist) + ' m';
+    text.textContent = Math.round(route.dist) + ' m route';
     info.classList.add('active');
   } else {
-    text.textContent = 'Tap map to mark';
+    text.textContent = 'Tap map';
     info.classList.remove('active');
   }
 }
@@ -7329,23 +7453,25 @@ function updateRoute(dt){
       Math.hypot(pos.x-destination.x, pos.z-destination.z) < 4.6){
     destinationsReached++;
     score += 500;
-    timeLeft = Math.min(timeLeft + 10, 150);
+    if (gameMode === 'mission') timeLeft = Math.min(timeLeft + 10, 150);
     spawnBurst(dustBurst, destination.x, 1.6, destination.z, 0x4d9bff, 30, 3.4, 4.5, 1.2);
     spawnBurst(sparkBurst, destination.x, 1.8, destination.z, 0xffd23e, 34, 3.8, 5, 1);
-    showFareMsg('Destination reached! +500, +10s');
+    showFareMsg(gameMode === 'mission'
+      ? 'Destination reached! +500, +10s' : 'Destination reached! +500');
     chimeSound();
     clearDestination();
   }
 }
 
 /* ----- minimap drawing ----- */
-function drawMap(canvas){
+function drawMap(canvas, view){
+  view = view || mapView;
   var ctx = canvas.getContext('2d');
   var w = canvas.width, h = canvas.height;
   if (w < 10) return;
-  if (mapView.follow){ mapView.cx = pos.x; mapView.cz = pos.z; }
-  var scale = mapView.scale * (w / canvas.clientWidth || 1);
-  var cx = mapView.cx, cz = mapView.cz;
+  if (view.follow){ view.cx = pos.x; view.cz = pos.z; }
+  var scale = view.scale * (w / canvas.clientWidth || 1);
+  var cx = view.cx, cz = view.cz;
   function X(wx){ return w/2 + (wx - cx)*scale; }
   function Y(wz){ return h/2 + (wz - cz)*scale; }
   var dpr = w / (canvas.clientWidth || w);
@@ -7383,21 +7509,21 @@ function drawMap(canvas){
     ctx.setLineDash([]);
   });
   /* stalls and people when zoomed in */
-  if (mapView.scale > 0.85){
+  if (view.scale > 0.85){
     ctx.fillStyle = 'rgba(255,154,31,0.85)';
     stallData.forEach(function(s){
       if (!s.alive) return;
       ctx.fillRect(X(s.x)-1.6*dpr, Y(s.z)-1.6*dpr, 3.2*dpr, 3.2*dpr);
     });
   }
-  if (mapView.scale > 1.5){
+  if (view.scale > 1.5){
     ctx.fillStyle = 'rgba(244,236,216,0.8)';
     people.forEach(function(p){
       ctx.beginPath(); ctx.arc(X(p.x), Y(p.z), 1.7*dpr, 0, Math.PI*2); ctx.fill();
     });
   }
   /* street names */
-  if (mapView.scale > 0.5 && ((canvas.clientWidth || 0) > 420 || mapView.scale > 1.7)){
+  if (view.scale > 0.5 && ((canvas.clientWidth || 0) > 420 || view.scale > 1.7)){
     ctx.fillStyle = 'rgba(207,214,242,0.75)';
     ctx.font = '600 ' + Math.round(9.5*dpr) + 'px "Avenir Next", sans-serif';
     STREETS.forEach(function(s, i){
@@ -7415,7 +7541,7 @@ function drawMap(canvas){
     });
   }
   /* landmarks */
-  if (mapView.scale > 0.42){
+  if (view.scale > 0.42){
     ctx.font = '700 ' + Math.round(9.5*dpr) + 'px "Avenir Next", sans-serif';
     LANDMARKS.forEach(function(l){
       var lx = X(l.x), ly = Y(l.z);
@@ -7456,6 +7582,10 @@ function drawMap(canvas){
   /* destination pin */
   if (destination){
     var px = X(destination.x), py = Y(destination.z);
+    var pinPulse = (10 + Math.sin(elapsed*5)*3) * dpr;
+    ctx.strokeStyle = 'rgba(77,155,255,0.75)';
+    ctx.lineWidth = 2*dpr;
+    ctx.beginPath(); ctx.arc(px, py, pinPulse, 0, Math.PI*2); ctx.stroke();
     ctx.fillStyle = '#2f7bff';
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6*dpr;
     ctx.beginPath();
@@ -7491,7 +7621,7 @@ function drawMap(canvas){
   ctx.beginPath();
   ctx.moveTo(w - 11.5*dpr, 19*dpr); ctx.lineTo(w - 14.5*dpr, 26*dpr); ctx.lineTo(w - 8.5*dpr, 26*dpr);
   ctx.closePath(); ctx.fill();
-  var barM = mapView.scale > 1.6 ? 25 : mapView.scale > 0.7 ? 50 : 100;
+  var barM = view.scale > 1.6 ? 25 : view.scale > 0.7 ? 50 : 100;
   var barPx = barM * scale;
   ctx.strokeStyle = 'rgba(244,236,216,0.75)';
   ctx.lineWidth = 2*dpr;
@@ -7509,47 +7639,57 @@ function sizeMapCanvas(canvas){
   canvas.height = Math.max(50, Math.round(rect.height * dpr));
 }
 function sizeMaps(){ sizeMapCanvas(miniCanvas); if (mapOpen) sizeMapCanvas(bigCanvas); }
-function mapWorldFromScreen(canvas, clientX, clientY){
+function mapWorldFromScreen(canvas, view, clientX, clientY){
   var rect = canvas.getBoundingClientRect();
   var sx = clientX - rect.left, sy = clientY - rect.top;
-  if (mapView.follow){ mapView.cx = pos.x; mapView.cz = pos.z; }
+  if (view.follow){ view.cx = pos.x; view.cz = pos.z; }
   return {
-    x: mapView.cx + (sx - rect.width/2) / mapView.scale,
-    z: mapView.cz + (sy - rect.height/2) / mapView.scale
+    x: view.cx + (sx - rect.width/2) / view.scale,
+    z: view.cz + (sy - rect.height/2) / view.scale
   };
 }
-function zoomMap(factor, canvas, clientX, clientY){
-  var before = null;
-  if (canvas && clientX !== undefined && !mapView.follow)
-    before = mapWorldFromScreen(canvas, clientX, clientY);
-  mapView.scale = clamp(mapView.scale * factor, 0.3, 4.2);
-  if (before){
-    var rect = canvas.getBoundingClientRect();
-    mapView.cx = before.x - (clientX - rect.left - rect.width/2) / mapView.scale;
-    mapView.cz = before.z - (clientY - rect.top - rect.height/2) / mapView.scale;
-  }
-  clampMapView();
+function clampMapView(view){
+  view.cx = clamp(view.cx, -TOWN_HALF-30, TOWN_HALF+30);
+  view.cz = clamp(view.cz, -TOWN_HALF-30, TOWN_HALF+30);
 }
-function clampMapView(){
-  mapView.cx = clamp(mapView.cx, -TOWN_HALF-30, TOWN_HALF+30);
-  mapView.cz = clamp(mapView.cz, -TOWN_HALF-30, TOWN_HALF+30);
+function zoomMap(view, factor, canvas, clientX, clientY){
+  var before = null;
+  if (canvas && clientX !== undefined)
+    before = mapWorldFromScreen(canvas, view, clientX, clientY);
+  view.scale = clamp(view.scale * factor, 0.22, 5);
+  if (before && !view.follow){
+    var rect = canvas.getBoundingClientRect();
+    view.cx = before.x - (clientX - rect.left - rect.width/2) / view.scale;
+    view.cz = before.z - (clientY - rect.top - rect.height/2) / view.scale;
+  }
+  clampMapView(view);
 }
 function setFollow(on){
   mapView.follow = on;
   document.getElementById('mapRecenterBtn').classList.toggle('off', !on);
 }
-function attachMapInteraction(canvas){
+function fitBigMap(){
+  sizeMapCanvas(bigCanvas);
+  var w = bigCanvas.clientWidth || 600, h = bigCanvas.clientHeight || 500;
+  bigView.cx = 0; bigView.cz = 0; bigView.follow = false;
+  bigView.scale = Math.min(w, h) / (TOWN_HALF*2 + 40);
+  drawMap(bigCanvas, bigView);
+}
+function attachMapInteraction(canvas, view, onTap){
   var pointers = {};
   var downAt = 0, downX = 0, downY = 0, moved = 0, pinchDist = 0;
+  var lastMid = null, lastTapAt = 0, lastTapX = 0, lastTapY = 0;
   canvas.addEventListener('pointerdown', function(e){
     e.preventDefault();
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
-    if (Object.keys(pointers).length === 1){
+    var ids = Object.keys(pointers);
+    if (ids.length === 1){
       downAt = performance.now(); downX = e.clientX; downY = e.clientY; moved = 0;
-    } else if (Object.keys(pointers).length === 2){
+    } else if (ids.length === 2){
       var pts = Object.values(pointers);
       pinchDist = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+      lastMid = { x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2 };
       moved = 99;
     }
   });
@@ -7563,45 +7703,74 @@ function attachMapInteraction(canvas){
     if (ids.length === 1){
       moved += Math.abs(dx) + Math.abs(dy);
       if (moved > 7){
-        if (mapView.follow){ mapView.cx = pos.x; mapView.cz = pos.z; setFollow(false); }
-        mapView.cx -= dx / mapView.scale;
-        mapView.cz -= dy / mapView.scale;
-        clampMapView();
+        if (view.follow){ view.cx = pos.x; view.cz = pos.z; if (view === mapView) setFollow(false); else view.follow = false; }
+        view.cx -= dx / view.scale;
+        view.cz -= dy / view.scale;
+        clampMapView(view);
+        if (canvas === bigCanvas) drawMap(bigCanvas, bigView);
       }
     } else if (ids.length === 2){
       var pts = Object.values(pointers);
       var nd = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
-      if (pinchDist > 0 && nd > 0){
-        var midX = (pts[0].x+pts[1].x)/2, midY = (pts[0].y+pts[1].y)/2;
-        zoomMap(nd/pinchDist, canvas, midX, midY);
+      var mid = { x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2 };
+      if (view.follow){ view.cx = pos.x; view.cz = pos.z; if (view === mapView) setFollow(false); else view.follow = false; }
+      if (lastMid){
+        view.cx -= (mid.x - lastMid.x) / view.scale;
+        view.cz -= (mid.y - lastMid.y) / view.scale;
       }
-      pinchDist = nd;
-      moved = 99;
+      if (pinchDist > 0 && nd > 0) zoomMap(view, nd/pinchDist, canvas, mid.x, mid.y);
+      pinchDist = nd; lastMid = mid; moved = 99;
+      if (canvas === bigCanvas) drawMap(bigCanvas, bigView);
     }
   });
   function endPointer(e){
     var wasTap = Object.keys(pointers).length === 1 && moved <= 7 &&
       performance.now() - downAt < 500;
     delete pointers[e.pointerId];
+    if (Object.keys(pointers).length < 2){ pinchDist = 0; lastMid = null; }
     if (wasTap && e.type === 'pointerup'){
-      var world = mapWorldFromScreen(canvas, e.clientX, e.clientY);
-      setDestination(world.x, world.z);
+      var now = performance.now();
+      var isDouble = now - lastTapAt < 350 &&
+        Math.hypot(e.clientX-lastTapX, e.clientY-lastTapY) < 44;
+      lastTapAt = now; lastTapX = e.clientX; lastTapY = e.clientY;
+      if (isDouble && canvas === bigCanvas){
+        zoomMap(view, 1.8, canvas, e.clientX, e.clientY);
+        drawMap(bigCanvas, bigView);
+      } else if (onTap){
+        onTap(e);
+      }
     }
   }
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
   canvas.addEventListener('wheel', function(e){
     e.preventDefault();
-    zoomMap(e.deltaY < 0 ? 1.18 : 0.85, canvas, e.clientX, e.clientY);
+    zoomMap(view, Math.exp(-e.deltaY * 0.0016), canvas, e.clientX, e.clientY);
+    if (canvas === bigCanvas) drawMap(bigCanvas, bigView);
   }, { passive:false });
   canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 }
-attachMapInteraction(miniCanvas);
-attachMapInteraction(bigCanvas);
-document.getElementById('mapZoomIn').addEventListener('click', function(){ zoomMap(1.4); });
-document.getElementById('mapZoomOut').addEventListener('click', function(){ zoomMap(1/1.4); });
+attachMapInteraction(miniCanvas, mapView, function(){ setMapOpen(true); });
+attachMapInteraction(bigCanvas, bigView, function(e){
+  var world = mapWorldFromScreen(bigCanvas, bigView, e.clientX, e.clientY);
+  setDestination(world.x, world.z);
+  drawMap(bigCanvas, bigView);
+});
+document.getElementById('mapZoomIn').addEventListener('click', function(){ zoomMap(mapView, 1.4); });
+document.getElementById('mapZoomOut').addEventListener('click', function(){ zoomMap(mapView, 1/1.4); });
 document.getElementById('mapRecenterBtn').addEventListener('click', function(){ setFollow(true); });
 document.getElementById('mapClearBtn').addEventListener('click', clearDestination);
+document.getElementById('bigZoomIn').addEventListener('click', function(){ zoomMap(bigView, 1.45); drawMap(bigCanvas, bigView); });
+document.getElementById('bigZoomOut').addEventListener('click', function(){ zoomMap(bigView, 1/1.45); drawMap(bigCanvas, bigView); });
+document.getElementById('bigCentreBtn').addEventListener('click', function(){
+  bigView.cx = pos.x; bigView.cz = pos.z;
+  bigView.scale = Math.max(bigView.scale, 1.7);
+  clampMapView(bigView); drawMap(bigCanvas, bigView);
+});
+document.getElementById('bigFitBtn').addEventListener('click', fitBigMap);
+document.getElementById('bigClearBtn').addEventListener('click', function(){
+  clearDestination(); drawMap(bigCanvas, bigView);
+});
 document.getElementById('mapJobBtn').addEventListener('click', function(){
   var spot = randomRoadPoint(130, pos.x, pos.z);
   setDestination(spot.x, spot.z, true);
@@ -7610,13 +7779,13 @@ document.getElementById('mapJobBtn').addEventListener('click', function(){
 function setMapOpen(open){
   mapOpen = open;
   document.getElementById('mapOverlay').classList.toggle('hidden', !open);
-  if (open){
-    sizeMapCanvas(bigCanvas);
-    drawMap(bigCanvas);
-  }
+  if (open) fitBigMap();
 }
 document.getElementById('mapExpandBtn').addEventListener('click', function(){ setMapOpen(true); });
 document.getElementById('mapCloseBtn').addEventListener('click', function(){ setMapOpen(false); });
+document.getElementById('mapOverlay').addEventListener('pointerdown', function(e){
+  if (e.target === this) setMapOpen(false);
+});
 sizeMaps();
 updateDestInfo();
 
@@ -7784,14 +7953,15 @@ var keyMap = {
 };
 window.addEventListener('keydown', function(e){
   if (e.code === 'KeyM'){ setMapOpen(!mapOpen); return; }
+  if (e.code === 'KeyF'){ cycleQualityMode(); return; }
   if (e.code === 'Escape' && mapOpen){ setMapOpen(false); return; }
+  if (e.code === 'Equal' || e.code === 'NumpadAdd'){ zoomMap(mapOpen ? bigView : mapView, 1.3); return; }
+  if (e.code === 'Minus' || e.code === 'NumpadSubtract'){ zoomMap(mapOpen ? bigView : mapView, 1/1.3); return; }
   if (mapOpen) return;
   if (keyMap[e.code]){ input[keyMap[e.code]] = true; e.preventDefault(); }
   if (e.code === 'KeyR') restart();
   if (e.code === 'KeyH') honk();
   if (e.code === 'KeyC') clearDestination();
-  if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomMap(1.3);
-  if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomMap(1/1.3);
   if ((e.code === 'Enter' || e.code === 'Space') && state !== 'playing') startGame();
 });
 window.addEventListener('keyup', function(e){
@@ -7920,6 +8090,7 @@ var vel = new THREE.Vector3();
 var heading = -Math.PI/2;
 var steer = 0, wheelSpin = 0, slipDeg = 0, speed = 0, fwdSpeed = 0;
 var score = 0, combo = 1, bestCombo = 1, fares = 0, timeLeft = 120, driftTime = 0;
+var gameMode = 'mission', mission = null;
 var shake = 0, menuAngle = 2.6, elapsed = 0;
 var prevWheelL = null, prevWheelR = null;
 
@@ -7946,17 +8117,107 @@ function resetRun(){
   skidSegments.length = 0; prevWheelL = prevWheelR = null;
   smokePool.forEach(function(p){ p.life = 0; p.y = -10; });
   restoreWorld();
+  clearDestination();
   spawnFare();
   setFollow(true);
   refreshRoute();
   snapCamera();
 }
-function startGame(){
+function updateModeHud(){
+  document.getElementById('modeBtn').textContent =
+    gameMode === 'mission' ? 'Mission' : 'Free Play';
+  document.getElementById('timeLabel').textContent =
+    gameMode === 'mission' ? 'Time' : 'Free Play';
+  var plate = document.getElementById('missionPlate');
+  plate.classList.toggle('hidden', state !== 'playing');
+  if (gameMode === 'free' && state === 'playing'){
+    document.getElementById('missionTitle').textContent = 'Free Play';
+    document.getElementById('missionDesc').textContent =
+      'No clock. Drift the town, take fares, or tap the map and mark a destination.';
+  }
+}
+function missionProgress(){
+  if (!mission) return 0;
+  switch (mission.type){
+    case 'fares': return fares - mission.base.fares;
+    case 'destination': case 'clean':
+      return destinationsReached - mission.base.destinations;
+    case 'drift': return Math.floor(score - mission.base.score);
+    case 'stalls': return stallsSmashed - mission.base.stalls;
+    case 'poles': return polesDown - mission.base.poles;
+  }
+  return 0;
+}
+function updateMissionPlate(){
+  if (!mission) return;
+  var p = Math.min(missionProgress(), mission.target);
+  document.getElementById('missionTitle').textContent =
+    'Mission ' + mission.level + ' \u00b7 ' + mission.title +
+    '  \u2014  ' + p.toLocaleString('en-IN') + ' / ' +
+    mission.target.toLocaleString('en-IN');
+  document.getElementById('missionDesc').textContent = mission.desc;
+}
+function startMission(level, silent){
+  var cycle = Math.floor((level - 1) / 6), idx = (level - 1) % 6;
+  var defs = [
+    { type:'fares', title:'Fare Rush', target:2 + cycle, time:70,
+      desc:'Pick up glowing fares. Each one adds time.' },
+    { type:'destination', title:'Destination Dash', target:1, time:60,
+      desc:'Follow the blue route to the pin before the clock runs out.' },
+    { type:'drift', title:'Drift Master', target:2500 + cycle*1500, time:60,
+      desc:'Earn drift score. Space to slide, combos multiply.' },
+    { type:'stalls', title:'Market Mayhem', target:5 + cycle*2, time:65,
+      desc:'Shatter market stalls. The bazaar will forgive you. Probably.' },
+    { type:'poles', title:'Lights Out', target:3 + cycle, time:65,
+      desc:'Knock down lamp posts and put their lights out.' },
+    { type:'clean', title:'Clean Delivery', target:1, time:60,
+      desc:'Reach the pin. Bonus if no pedestrian gets bowled on the way.' }
+  ];
+  mission = defs[idx];
+  mission.level = level;
+  mission.reward = 500 + level*200;
+  mission.base = { fares:fares, destinations:destinationsReached,
+    score:score, stalls:stallsSmashed, poles:polesDown, people:peopleHit };
+  if (mission.type === 'destination' || mission.type === 'clean'){
+    var spot = randomRoadPoint(150, pos.x, pos.z);
+    setDestination(spot.x, spot.z, true);
+    var dist = route ? route.dist : 260;
+    mission.time = clamp(dist/8.5 - cycle*4, 34, 95);
+  }
+  timeLeft = mission.time;
+  updateMissionPlate();
+  updateModeHud();
+  if (!silent) showFareMsg('Mission ' + level + ': ' + mission.title);
+}
+function checkMission(){
+  if (gameMode !== 'mission' || !mission || state !== 'playing') return;
+  updateMissionPlate();
+  if (missionProgress() < mission.target) return;
+  var bonus = 0;
+  if (mission.type === 'clean' && peopleHit === mission.base.people) bonus = 750;
+  var reward = mission.reward + bonus;
+  score += reward;
+  chimeSound();
+  var doneLevel = mission.level;
+  startMission(doneLevel + 1, true);
+  showFareMsg('Mission ' + doneLevel + ' complete! +' + reward +
+    (bonus ? ' (clean bonus)' : '') + ' \u00b7 Next: ' + mission.title);
+}
+function startGame(mode){
+  governorGrace(2.5);
   initAudio();
+  if (mode) gameMode = mode;
   resetRun();
   state = 'playing';
   el.startCard.classList.add('hidden');
   el.endCard.classList.add('hidden');
+  if (gameMode === 'mission') startMission(1);
+  else {
+    mission = null;
+    timeLeft = 0;
+    showFareMsg('Free Play: no clock, whole town is yours');
+  }
+  updateModeHud();
 }
 function restart(){
   if (state === 'menu') return;
@@ -7964,18 +8225,30 @@ function restart(){
 }
 function endGame(){
   state = 'ended';
+  document.getElementById('endTitle').textContent = 'Mission failed.';
   el.finalScore.textContent = Math.floor(score).toLocaleString('en-IN');
   el.finalStats.textContent =
-    'Fares: ' + fares + '  ·  Destinations: ' + destinationsReached +
-    '  ·  Best combo: x' + bestCombo.toFixed(1) +
-    '  ·  Sideways: ' + driftTime.toFixed(0) + 's' +
-    '  ·  Stalls smashed: ' + stallsSmashed + '  ·  Lamp posts down: ' + polesDown +
-    '  ·  Pedestrians bowled: ' + peopleHit;
+    'Missions completed: ' + (mission ? mission.level - 1 : 0) +
+    '  \u00b7  Fares: ' + fares + '  \u00b7  Destinations: ' + destinationsReached +
+    '  \u00b7  Best combo: x' + bestCombo.toFixed(1) +
+    '  \u00b7  Sideways: ' + driftTime.toFixed(0) + 's' +
+    '  \u00b7  Stalls smashed: ' + stallsSmashed + '  \u00b7  Lamp posts down: ' + polesDown +
+    '  \u00b7  Pedestrians bowled: ' + peopleHit;
+  document.getElementById('againBtn').textContent = 'Retry missions';
+  document.getElementById('switchBtn').textContent = 'Free Play';
   el.endCard.classList.remove('hidden');
+  updateModeHud();
   if (audio){ audio.engineGain.gain.value = 0; audio.noiseGain.gain.value = 0; }
 }
-document.getElementById('startBtn').addEventListener('click', startGame);
-document.getElementById('againBtn').addEventListener('click', startGame);
+document.getElementById('startBtn').addEventListener('click', function(){ startGame('mission'); });
+document.getElementById('freeBtn').addEventListener('click', function(){ startGame('free'); });
+document.getElementById('againBtn').addEventListener('click', function(){ startGame('mission'); });
+document.getElementById('switchBtn').addEventListener('click', function(){ startGame('free'); });
+document.getElementById('modeBtn').addEventListener('click', function(){
+  var next = gameMode === 'mission' ? 'free' : 'mission';
+  if (state === 'menu'){ gameMode = next; updateModeHud(); }
+  else startGame(next);
+});
 document.getElementById('restartBtn').addEventListener('click', function(){
   if (state === 'menu') startGame(); else restart();
 });
@@ -8142,57 +8415,122 @@ function updateCamera(dt){
   }
 }
 
-/* ---------- performance governor: drops 7, 8, 10 when fps sags ---------- */
-var frameEMA = 16.7, governorTimer = 0, qualityTier = 0, playSeconds = 0;
+/* ---------- performance governor ----------
+   Tier 0 full (7 beams, 8 reflections, 10 blur on), tier 1 performance
+   (those three off), tier 2 low (bloom off too, direct render).
+   The old governor tripped on the startup shader-compile hitch, never
+   recovered, and its 42ms frame cap in performance mode held fps near
+   24, which then tripped tier 2 on its own. This one ignores a warmup
+   window, only reacts to a sustained drop across whole 2s windows,
+   steps back up when there is clear headroom, and can be overridden
+   with the FX button (Auto / Full / Perf, or the F key). */
+var qualityTier = 0, qualityMode = 'auto', softwareRenderer = false;
+var govClock = 0, govWarmupUntil = 5, govCooldownUntil = 0;
+var winTime = 0, winFrames = 0, winSlow = 0, badWindows = 0, goodWindows = 0;
+var dispTime = 0, dispFrames = 0, currentFps = 0, autoDowngrades = 0;
+var fxBtn = document.getElementById('fxBtn');
+function resetGovWindow(){ winTime = 0; winFrames = 0; winSlow = 0; }
+function governorGrace(seconds){
+  govWarmupUntil = Math.max(govWarmupUntil, govClock + seconds);
+  resetGovWindow(); badWindows = 0; goodWindows = 0;
+}
 function applyQuality(){
   beam.visible = effects.beams;
   reflUniforms.uReflStrength.value = effects.reflection ? 0.85 : 0;
-  el.quality.textContent = qualityTier === 0
-    ? 'Effects: full'
-    : 'Effects: performance mode (beams, reflections, blur off)';
+  var label = qualityTier === 0 ? 'Effects: full'
+    : qualityTier === 1 ? 'Effects: performance mode (beams, reflections, blur off)'
+    : 'Effects: low mode (bloom off too)';
+  if (qualityMode !== 'auto') label += ' (forced)';
+  if (currentFps > 0) label += ' \u00b7 ' + Math.round(currentFps) + ' fps';
+  el.quality.textContent = label;
+  fxBtn.textContent = 'FX: ' + (qualityMode === 'auto' ? 'Auto'
+    : qualityMode === 'full' ? 'Full' : 'Perf');
 }
-function govern(dtMs, dt){
-  frameEMA = frameEMA*0.92 + Math.min(dtMs, 500)*0.08;
-  playSeconds += dtMs/1000;
-  governorTimer += dtMs/1000;
-  if (governorTimer < 1.4 || playSeconds < 2) return;
-  governorTimer = 0;
-  var fps = 1000/Math.max(frameEMA, 0.01);
-  if (fps < 42 && qualityTier === 0){
-    qualityTier = 1;
-    effects.beams = false; effects.reflection = false; effects.blur = false;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    onResize();
+function setTier(tier){
+  qualityTier = tier;
+  var full = tier === 0;
+  effects.beams = full; effects.reflection = full; effects.blur = full;
+  bloom.enabled = tier < 2 && !softwareRenderer;
+  blurPass.enabled = tier < 2 && !softwareRenderer;
+  directRender = tier >= 2 || softwareRenderer;
+  var dpr = window.devicePixelRatio || 1;
+  var pr = softwareRenderer ? 0.45
+    : tier === 0 ? Math.min(dpr, 1.75)
+    : tier === 1 ? Math.min(dpr, 1.5) : 1.15;
+  renderer.setPixelRatio(pr);
+  composer.setPixelRatio(pr);
+  onResize();
+  govCooldownUntil = govClock + 4;
+  resetGovWindow(); badWindows = 0; goodWindows = 0;
+  applyQuality();
+}
+function cycleQualityMode(){
+  if (softwareRenderer) return;
+  if (qualityMode === 'auto'){ qualityMode = 'full'; setTier(0); }
+  else if (qualityMode === 'full'){ qualityMode = 'performance'; setTier(1); }
+  else {
+    qualityMode = 'auto'; autoDowngrades = 0;
+    govCooldownUntil = govClock + 2;
+    governorGrace(1);
     applyQuality();
-  } else if (fps < 28 && qualityTier === 1){
-    qualityTier = 2;
-    bloom.enabled = false;
-    blurPass.enabled = false;
-    directRender = true;
-    renderer.setPixelRatio(1.15);
-    composer.setPixelRatio(1.15);
-    onResize();
+  }
+}
+fxBtn.addEventListener('click', cycleQualityMode);
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden) governorGrace(1.5);
+});
+function govern(dtMs){
+  if (!(dtMs > 0) || dtMs > 1000){ resetGovWindow(); return; }
+  var sec = dtMs/1000;
+  govClock += sec;
+  dispTime += sec; dispFrames++;
+  if (dispTime >= 0.5){
+    currentFps = dispFrames/dispTime;
+    dispTime = 0; dispFrames = 0;
+    applyQuality();
+  }
+  if (qualityMode !== 'auto' || mapOpen){ resetGovWindow(); return; }
+  if (govClock < govWarmupUntil || govClock < govCooldownUntil){
+    resetGovWindow(); return;
+  }
+  winTime += Math.min(dtMs, 100)/1000;
+  winFrames++;
+  if (dtMs > 40) winSlow++;
+  if (winTime < 2) return;
+  var fps = winFrames/winTime, slowFrac = winSlow/winFrames;
+  resetGovWindow();
+  var bad = false, good = false;
+  if (qualityTier === 0) bad = fps < 36 || slowFrac > 0.35;
+  else if (qualityTier === 1){
+    bad = fps < 26 || slowFrac > 0.5;
+    good = fps > 52 && slowFrac < 0.1;
+  } else good = fps > 40 && slowFrac < 0.15;
+  if (bad){ badWindows++; goodWindows = 0; }
+  else if (good){ goodWindows++; badWindows = 0; }
+  else { badWindows = 0; goodWindows = 0; }
+  if (badWindows >= 2 && qualityTier < 2){
+    autoDowngrades++;
+    setTier(qualityTier + 1);
+  } else if (goodWindows >= 3 && qualityTier > 0 && !softwareRenderer
+      && (qualityTier === 2 || autoDowngrades < 2)){
+    setTier(qualityTier - 1);
   }
 }
 
 /* ---------- main loop ---------- */
 var lastNow = performance.now();
-var lastRenderMs = 0;
 var frameCount = 0;
 var accumulator = 0;
 var FIXED = 1/120;
 function animate(){
   requestAnimationFrame(animate);
   var nowMs = performance.now();
-  if (qualityTier > 0 && nowMs - lastRenderMs < 42) return;
-  lastRenderMs = nowMs;
   var dtMs = nowMs - lastNow; lastNow = nowMs;
   frameCount++;
   var dt = mapOpen ? 0 : clamp(dtMs/1000, 0, 0.05);
   elapsed += dt;
   try {
-    govern(dtMs, dt);
+    govern(dtMs);
     var drifting = false;
     if (state === 'playing'){
       accumulator += dt;
@@ -8201,12 +8539,16 @@ function animate(){
         drifting = stepPhysics(FIXED) || drifting;
         accumulator -= FIXED; guard++;
       }
-      timeLeft -= dt;
-      if (timeLeft <= 0){ timeLeft = 0; endGame(); }
+      if (gameMode === 'mission'){
+        timeLeft -= dt;
+        if (timeLeft <= 0){ timeLeft = 0; endGame(); }
+      }
       /* fare pickup */
       if (Math.hypot(pos.x - fare.position.x, pos.z - fare.position.z) < 2.7){
-        fares++; score += 400; timeLeft = Math.min(timeLeft + 8, 150);
-        showFareMsg('Fare picked up: +400, +8s');
+        fares++; score += 400;
+        if (gameMode === 'mission') timeLeft = Math.min(timeLeft + 8, 150);
+        showFareMsg(gameMode === 'mission'
+          ? 'Fare picked up: +400, +8s' : 'Fare picked up: +400');
         spawnFare();
       }
     }
@@ -8288,6 +8630,7 @@ function animate(){
     updatePeople(dt);
     updateProps(dt);
     updateRoute(dt);
+    checkMission();
 
     /* fare beacon life */
     fareRing.scale.setScalar(1 + Math.sin(elapsed*4)*0.1);
@@ -8306,16 +8649,16 @@ function animate(){
     /* HUD */
     el.scoreVal.textContent = Math.floor(score).toLocaleString('en-IN');
     el.combo.textContent = combo > 1.05 ? 'Combo x' + combo.toFixed(1) : '';
-    el.timeVal.textContent = Math.ceil(timeLeft);
-    el.timeVal.className = 'value' + (timeLeft <= 10 && state === 'playing' ? ' low' : '');
+    el.timeVal.textContent = gameMode === 'mission' ? Math.ceil(timeLeft) : '\u221e';
+    el.timeVal.className = 'value' + (gameMode === 'mission' && timeLeft <= 10 && state === 'playing' ? ' low' : '');
     el.fareVal.textContent = 'Fares: ' + fares;
     el.speedVal.textContent = Math.round(speed*3.4);
     el.driftTag.style.opacity = drifting ? 1 : 0;
     el.driftTag.textContent = slipDeg > 42 ? 'FULL SEND!' : 'DRIFT!';
     if (fareMsgTimer > 0){ fareMsgTimer -= dt; if (fareMsgTimer <= 0) el.fareMsg.style.opacity = 0; }
     if (frameCount % (qualityTier > 0 ? 6 : 3) === 0){
-      drawMap(miniCanvas);
-      if (mapOpen) drawMap(bigCanvas);
+      drawMap(miniCanvas, mapView);
+      if (mapOpen) drawMap(bigCanvas, bigView);
     }
 
     /* audio follows the auto */
@@ -8348,18 +8691,15 @@ function animate(){
     var ext = gl.getExtension('WEBGL_debug_renderer_info');
     var name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
     if (/swiftshader|llvmpipe|software/i.test(name)){
-      qualityTier = 1;
-      effects.beams = false; effects.reflection = false; effects.blur = false;
-      renderer.setPixelRatio(0.45);
-      composer.setPixelRatio(0.45);
+      softwareRenderer = true;
+      fxBtn.disabled = true;
+      fxBtn.title = 'Software rendering: effects locked to performance mode';
+      setTier(1);
       poleGlow.visible = false;
       rain.visible = false;
       plazaGlow.visible = false;
       tailGlow.visible = false;
       scene.environment = null;
-      directRender = true;
-      bloom.enabled = false;
-      blurPass.enabled = false;
       moon.castShadow = false;
       renderer.shadowMap.enabled = false;
       scene.traverse(function(o){
@@ -8383,7 +8723,7 @@ function onResize(){
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 }
-window.addEventListener('resize', onResize);
+window.addEventListener('resize', function(){ governorGrace(1.5); onResize(); });
 }
 if (document.readyState === 'loading'){
   document.addEventListener('DOMContentLoaded', function(){ setTimeout(initGame, 10); });
