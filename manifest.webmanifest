@@ -1,0 +1,36 @@
+{
+  "background_color": "#050914",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "description": "3D auto-rickshaw drift game in Three.js. Drift around a rain-slick night bazaar town with a clock tower, minimap routing, Mission and Free Play modes.",
+  "display": "fullscreen",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "./",
+  "name": "Night Bazaar Auto Drift",
+  "orientation": "any",
+  "scope": "./",
+  "short_name": "Auto Drift",
+  "start_url": "./",
+  "theme_color": "#050914"
+}

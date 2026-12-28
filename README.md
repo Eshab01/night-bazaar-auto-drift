@@ -4,6 +4,8 @@ A 3D auto-rickshaw drift game in Three.js, in one self-contained HTML file. Drif
 
 **Play:** https://eshab01.github.io/night-bazaar-auto-drift/
 
+**Install as an app:** open the link on your phone and tap **Install app** on the start card (or your browser's Install / Add to Home Screen option). It installs as a PWA with its own icon, runs full screen, and works offline after the first load.
+
 ## Controls
 
 - Arrow keys or WASD: drive

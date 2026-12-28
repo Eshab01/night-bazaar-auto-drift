@@ -4,7 +4,15 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<link rel="icon" href="data:," />
+<meta name="description" content="Drift an auto-rickshaw around a rain-slick night bazaar town: clock tower, market stalls, lamp posts, missions and free play." />
+<meta name="theme-color" content="#070b1c" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Auto Drift" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 <title>Night Bazaar Auto Drift</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -116,6 +124,11 @@
   .modeBtns small { display:block; font-size:12px; font-weight:700; opacity:.75; margin-top:2px; }
   .freeBtn { color:#eaf2ff; background:linear-gradient(180deg,#2f7bff,#1c4fd6);
     box-shadow:0 8px 26px rgba(47,123,255,.4); }
+  .installBtn { margin-top:12px; width:100%; padding:12px; border-radius:12px; font-size:15px;
+    font-weight:800; color:#ffe9b8; background:rgba(255,196,86,.12);
+    border:1px solid rgba(255,196,86,.65); }
+  .installBtn:active { background:rgba(255,150,40,.35); }
+  .installHint { font-size:12.5px !important; color:#9fb4e8 !important; margin-top:10px !important; }
   .mapCardHead h2 { margin:0; font-size:19px; }
   .mapCard p { margin:9px 0 0; font-size:13px; color:#9fb4e8; }
   #bigMap { display:block; width:100%; height:min(72vh, 720px); border-radius:12px;
@@ -298,6 +311,8 @@
       <button class="bigBtn" id="startBtn">Mission<small>chained jobs against the clock</small></button>
       <button class="bigBtn freeBtn" id="freeBtn">Free Play<small>no clock, just drift the town</small></button>
     </div>
+    <button class="installBtn hidden" id="installBtn">&#11015; Install app</button>
+    <p class="installHint hidden" id="installHint"></p>
   </div>
 </div>
 
@@ -310,6 +325,7 @@
       <button class="bigBtn" id="againBtn">Retry missions</button>
       <button class="bigBtn freeBtn" id="switchBtn">Free Play</button>
     </div>
+    <button class="installBtn hidden" id="installBtnEnd">&#11015; Install app</button>
   </div>
 </div>
 
@@ -8779,6 +8795,80 @@ window.addEventListener('resize', function(){ governorGrace(1.5); onResize(); })
 if (document.readyState === 'loading'){
   document.addEventListener('DOMContentLoaded', function(){ setTimeout(initGame, 10); });
 } else { setTimeout(initGame, 10); }
+</script>
+<script>
+/* PWA: offline service worker + install prompt. Fully guarded so it can
+   never break the game, including inside sandboxed previews where
+   service workers and install prompts are unavailable. */
+(function () {
+  try {
+    var standalone = (window.matchMedia &&
+      window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+
+    if ('serviceWorker' in navigator) {
+      var registerWorker = function () {
+        /* sw.js at the site root controls the whole game (GitHub Pages).
+           Fall back to the assets/ copy where no root worker is served. */
+        navigator.serviceWorker.register('sw.js').catch(function () {
+          return navigator.serviceWorker.register('data:application/javascript;base64,LyogTmlnaHQgQmF6YWFyIEF1dG8gRHJpZnQgc2VydmljZSB3b3JrZXIuCiAgIEJ1bXAgQ0FDSEVfVkVSU0lPTiBvbiBldmVyeSByZXB1Ymxpc2ggc28gb2xkIGNhY2hlcyBhcmUgZHJvcHBlZC4KICAgSU1QT1JUQU5UOiB0aGUgY29weSB0aGF0IGNvbnRyb2xzIHRoZSBwYWdlIHNpdHMgYXQgdGhlIHNpdGUgcm9vdCwKICAgbmV4dCB0byBpbmRleC5odG1sICh0aGUgR2l0SHViIFBhZ2VzIHJlcG8gcm9vdCkuIEFuIGlkZW50aWNhbCBjb3B5CiAgIHVuZGVyIGFzc2V0cy8gaXMgb25seSBhIGZhbGxiYWNrIGZvciBwcmV2aWV3cyB0aGF0IHNlcnZlIG5vdGhpbmcgYnV0CiAgIGluZGV4Lmh0bWwgYW5kIGFzc2V0cy87IGtlZXAgYm90aCBjb3BpZXMgaW4gc3luYyB3aGVuIGJ1bXBpbmcgdGhlCiAgIHZlcnNpb24uICovCnZhciBDQUNIRV9WRVJTSU9OID0gJ3YxJzsKdmFyIENBQ0hFID0gJ25pZ2h0LWJhemFhci1hdXRvLWRyaWZ0LScgKyBDQUNIRV9WRVJTSU9OOwoKLyogU2l0ZSByb290LCB3aGV0aGVyIHRoaXMgd29ya2VyIGxpdmVzIGF0IHRoZSByb290IG9yIHVuZGVyIGFzc2V0cy8uICovCnZhciBST09UID0gL1wvYXNzZXRzXC9zd1wuanMkLy50ZXN0KHNlbGYubG9jYXRpb24ucGF0aG5hbWUpCiAgPyBuZXcgVVJMKCcuLi8nLCBzZWxmLmxvY2F0aW9uLmhyZWYpLmhyZWYKICA6IG5ldyBVUkwoJy4vJywgc2VsZi5sb2NhdGlvbi5ocmVmKS5ocmVmOwoKdmFyIFBSRUNBQ0hFID0gWwogICcnLAogICdpbmRleC5odG1sJywKICAnYXNzZXRzL21hbmlmZXN0LndlYm1hbmlmZXN0JywKICAnYXNzZXRzL2ljb24tMTkyLnBuZycsCiAgJ2Fzc2V0cy9pY29uLTUxMi5wbmcnLAogICdhc3NldHMvaWNvbi1tYXNrYWJsZS01MTIucG5nJywKICAnYXNzZXRzL2ljb24tMTgwLnBuZycKXS5tYXAoZnVuY3Rpb24gKHBhdGgpIHsgcmV0dXJuIFJPT1QgKyBwYXRoOyB9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignaW5zdGFsbCcsIGZ1bmN0aW9uIChldmVudCkgewogIGV2ZW50LndhaXRVbnRpbCgKICAgIGNhY2hlcy5vcGVuKENBQ0hFKQogICAgICAudGhlbihmdW5jdGlvbiAoY2FjaGUpIHsgcmV0dXJuIGNhY2hlLmFkZEFsbChQUkVDQUNIRSk7IH0pCiAgICAgIC50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuc2tpcFdhaXRpbmcoKTsgfSkKICApOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignYWN0aXZhdGUnLCBmdW5jdGlvbiAoZXZlbnQpIHsKICBldmVudC53YWl0VW50aWwoCiAgICBjYWNoZXMua2V5cygpCiAgICAgIC50aGVuKGZ1bmN0aW9uIChrZXlzKSB7CiAgICAgICAgcmV0dXJuIFByb21pc2UuYWxsKGtleXMubWFwKGZ1bmN0aW9uIChrZXkpIHsKICAgICAgICAgIHJldHVybiBrZXkgPT09IENBQ0hFID8gbnVsbCA6IGNhY2hlcy5kZWxldGUoa2V5KTsKICAgICAgICB9KSk7CiAgICAgIH0pCiAgICAgIC50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuY2xpZW50cy5jbGFpbSgpOyB9KQogICk7Cn0pOwoKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdmZXRjaCcsIGZ1bmN0aW9uIChldmVudCkgewogIHZhciByZXF1ZXN0ID0gZXZlbnQucmVxdWVzdDsKICBpZiAocmVxdWVzdC5tZXRob2QgIT09ICdHRVQnKSByZXR1cm47CiAgdmFyIHVybDsKICB0cnkgeyB1cmwgPSBuZXcgVVJMKHJlcXVlc3QudXJsKTsgfSBjYXRjaCAoZSkgeyByZXR1cm47IH0KICBpZiAodXJsLm9yaWdpbiAhPT0gc2VsZi5sb2NhdGlvbi5vcmlnaW4pIHJldHVybjsKCiAgaWYgKHJlcXVlc3QubW9kZSA9PT0gJ25hdmlnYXRlJykgewogICAgLyogTmV0d29yayBmaXJzdCBzbyBhIHJlcHVibGlzaGVkIGdhbWUgaXMgcGlja2VkIHVwIG9uIG5leHQgbGF1bmNoLAogICAgICAgY2FjaGUgZmFsbGJhY2sgc28gdGhlIGluc3RhbGxlZCBhcHAgc3RpbGwgb3BlbnMgb2ZmbGluZS4gKi8KICAgIGV2ZW50LnJlc3BvbmRXaXRoKAogICAgICBmZXRjaChyZXF1ZXN0KQogICAgICAgIC50aGVuKGZ1bmN0aW9uIChyZXNwb25zZSkgewogICAgICAgICAgdmFyIGNvcHkgPSByZXNwb25zZS5jbG9uZSgpOwogICAgICAgICAgY2FjaGVzLm9wZW4oQ0FDSEUpLnRoZW4oZnVuY3Rpb24gKGNhY2hlKSB7CiAgICAgICAgICAgIGNhY2hlLnB1dChST09UICsgJ2luZGV4Lmh0bWwnLCBjb3B5KTsKICAgICAgICAgIH0pOwogICAgICAgICAgcmV0dXJuIHJlc3BvbnNlOwogICAgICAgIH0pCiAgICAgICAgLmNhdGNoKGZ1bmN0aW9uICgpIHsKICAgICAgICAgIHJldHVybiBjYWNoZXMubWF0Y2goUk9PVCArICdpbmRleC5odG1sJykKICAgICAgICAgICAgLnRoZW4oZnVuY3Rpb24gKGNhY2hlZCkgeyByZXR1cm4gY2FjaGVkIHx8IGNhY2hlcy5tYXRjaChST09UKTsgfSk7CiAgICAgICAgfSkKICAgICk7CiAgICByZXR1cm47CiAgfQoKICAvKiBJY29ucywgbWFuaWZlc3QgYW5kIGFueXRoaW5nIGVsc2Ugc2FtZS1vcmlnaW46IGNhY2hlIGZpcnN0LiAqLwogIGV2ZW50LnJlc3BvbmRXaXRoKAogICAgY2FjaGVzLm1hdGNoKHJlcXVlc3QpLnRoZW4oZnVuY3Rpb24gKGNhY2hlZCkgewogICAgICBpZiAoY2FjaGVkKSByZXR1cm4gY2FjaGVkOwogICAgICByZXR1cm4gZmV0Y2gocmVxdWVzdCkudGhlbihmdW5jdGlvbiAocmVzcG9uc2UpIHsKICAgICAgICBpZiAocmVzcG9uc2UgJiYgcmVzcG9uc2Uub2spIHsKICAgICAgICAgIHZhciBjb3B5ID0gcmVzcG9uc2UuY2xvbmUoKTsKICAgICAgICAgIGNhY2hlcy5vcGVuKENBQ0hFKS50aGVuKGZ1bmN0aW9uIChjYWNoZSkgewogICAgICAgICAgICBjYWNoZS5wdXQocmVxdWVzdCwgY29weSk7CiAgICAgICAgICB9KTsKICAgICAgICB9CiAgICAgICAgcmV0dXJuIHJlc3BvbnNlOwogICAgICB9KTsKICAgIH0pCiAgKTsKfSk7Cg==');
+        }).catch(function () {});
+      };
+      if (document.readyState === 'complete') registerWorker();
+      else window.addEventListener('load', registerWorker);
+    }
+
+    var buttons = [document.getElementById('installBtn'),
+                   document.getElementById('installBtnEnd')].filter(Boolean);
+    var hint = document.getElementById('installHint');
+    if (standalone || !buttons.length) return;
+
+    var deferredPrompt = null;
+    var showButtons = function (show) {
+      buttons.forEach(function (b) { b.classList.toggle('hidden', !show); });
+    };
+
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      deferredPrompt = event;
+      showButtons(true);
+      if (hint) hint.classList.add('hidden');
+    });
+
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (!deferredPrompt) return;
+        var promptEvent = deferredPrompt;
+        deferredPrompt = null;
+        showButtons(false);
+        var showInstallPrompt = promptEvent.prompt.bind(promptEvent);
+        showInstallPrompt();
+        if (promptEvent.userChoice) {
+          promptEvent.userChoice.then(function (choice) {
+            if (choice && choice.outcome !== 'accepted') {
+              deferredPrompt = null;
+            }
+          }).catch(function () {});
+        }
+      });
+    });
+
+    window.addEventListener('appinstalled', function () {
+      deferredPrompt = null;
+      showButtons(false);
+      if (hint) hint.classList.add('hidden');
+    });
+
+    /* iOS Safari never fires beforeinstallprompt; point at the share menu. */
+    var ua = window.navigator.userAgent || '';
+    var isIOS = /iphone|ipad|ipod/i.test(ua) ||
+      (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    if (isIOS && hint) {
+      hint.textContent = 'On iPhone or iPad: tap Share, then Add to Home Screen to install.';
+      hint.classList.remove('hidden');
+    }
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>
