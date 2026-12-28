@@ -5036,11 +5036,14 @@ window.addEventListener('error', function(e){
 var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-var renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+var renderer = new THREE.WebGLRenderer({ antialias:false, stencil:false,
+  powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.35 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.28;
 document.getElementById('game').appendChild(renderer.domElement);
@@ -5118,7 +5121,7 @@ scene.add(plazaGlow);
 /* 2. Texture mapping: cracked asphalt, painted old walls */
 var asphaltTex = canvasTex(1024, 1024, function(g, w, h){
   g.fillStyle = '#23262e'; g.fillRect(0, 0, w, h);
-  for (var i=0;i<26000;i++){
+  for (var i=0;i<9000;i++){
     var v = Math.floor(26 + Math.random()*46);
     g.fillStyle = 'rgb(' + v + ',' + (v+3) + ',' + (v+9) + ')';
     g.fillRect(Math.random()*w, Math.random()*h, 2, 2);
@@ -5158,7 +5161,7 @@ puddleTex.colorSpace = THREE.NoColorSpace;
 function wallTextures(base, trim, litRatio){
   var map = canvasTex(512, 512, function(g, w, h){
     g.fillStyle = base; g.fillRect(0, 0, w, h);
-    for (var i=0;i<9000;i++){
+    for (var i=0;i<3500;i++){
       g.fillStyle = 'rgba(' + (Math.random()<0.5?'0,0,0':'255,255,255') + ',' + rand(0.02,0.09) + ')';
       g.fillRect(Math.random()*w, Math.random()*h, rand(2,9), rand(2,9));
     }
@@ -5202,7 +5205,7 @@ function wallTextures(base, trim, litRatio){
 
 /* ---------- 8. Planar reflection: mirrored camera into a render target,
    projected into the PBR road shader through onBeforeCompile ---------- */
-var reflRT = new THREE.WebGLRenderTarget(512, 512);
+var reflRT = new THREE.WebGLRenderTarget(isTouch ? 320 : 384, isTouch ? 320 : 384);
 var reflUniforms = {
   uReflMap: { value: reflRT.texture },
   uTextureMatrix: { value: new THREE.Matrix4() },
@@ -5263,7 +5266,7 @@ function uvScale(geo, sx, sy){
 /* base ground: dark pavement under the whole town */
 var pavementTex = canvasTex(512, 512, function(g, w, h){
   g.fillStyle = '#1d2030'; g.fillRect(0, 0, w, h);
-  for (var i=0;i<14000;i++){
+  for (var i=0;i<6000;i++){
     var v = Math.floor(24 + Math.random()*30);
     g.fillStyle = 'rgb(' + v + ',' + (v+2) + ',' + (v+10) + ')';
     g.fillRect(Math.random()*w, Math.random()*h, 2, 2);
@@ -5558,20 +5561,19 @@ var beaconMat = null;
 function neonSignMesh(word, color, w, h){
   var key = word + color;
   if (!signMaterials[key]){
-    var tex = canvasTex(512, 160, function(g, cw, ch){
+    var tex = canvasTex(384, 120, function(g, cw, ch){
       g.fillStyle = '#0a0d1f'; g.fillRect(0, 0, cw, ch);
-      g.strokeStyle = color; g.lineWidth = 5; g.shadowColor = color; g.shadowBlur = 22;
-      g.strokeRect(12, 12, cw-24, ch-24);
-      g.font = '900 84px "Avenir Next", Arial, sans-serif';
+      g.strokeStyle = color; g.lineWidth = 4; g.shadowColor = color; g.shadowBlur = 16;
+      g.strokeRect(9, 9, cw-18, ch-18);
+      g.font = '900 62px "Avenir Next", Arial, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#ffffff'; g.shadowBlur = 30;
-      g.fillText(word, cw/2, ch/2 + 4);
-      g.fillStyle = color; g.shadowBlur = 18;
-      g.fillText(word, cw/2, ch/2 + 4);
+      g.fillStyle = '#ffffff'; g.shadowBlur = 22;
+      g.fillText(word, cw/2, ch/2 + 3);
+      g.fillStyle = color; g.shadowBlur = 13;
+      g.fillText(word, cw/2, ch/2 + 3);
     });
-    signMaterials[key] = new THREE.MeshStandardMaterial({
-      map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.9,
-      roughness: 0.6, metalness: 0 });
+    signMaterials[key] = new THREE.MeshBasicMaterial({
+      map: tex, color: new THREE.Color(1.85, 1.85, 1.85) });
   }
   return new THREE.Mesh(new THREE.PlaneGeometry(w || 9, h || 2.8), signMaterials[key]);
 }
@@ -5657,7 +5659,7 @@ function neonSignMesh(word, color, w, h){
   });
   roofMesh.count = roofCount; tankMesh.count = tankCount; beaconMesh.count = beaconCount;
   [roofMesh, tankMesh, beaconMesh].forEach(function(m){
-    m.castShadow = true; m.instanceMatrix.needsUpdate = true;
+    m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     buildingGroup.add(m);
   });
@@ -5700,7 +5702,7 @@ var stoneTex = canvasTex(512, 512, function(g, w, h){
       g.fillRect(x+off+3, y+3, 122, rowH-6);
     }
   }
-  for (var i=0;i<5000;i++){
+  for (var i=0;i<2000;i++){
     g.fillStyle = 'rgba(0,0,0,' + rand(0.03,0.12) + ')';
     g.fillRect(Math.random()*w, Math.random()*h, 3, 3);
   }
@@ -5893,6 +5895,7 @@ stallData.forEach(function(s, i){
   if (m.instanceColor) m.instanceColor.needsUpdate = true;
   scene.add(m);
 });
+stallBulbs.castShadow = false; stallBulbs.receiveShadow = false;
 function markStallInstancesDirty(){
   [stallCounter, stallCanopy, stallPole, crateMesh, goodsMesh, stallBulbs].forEach(function(m){
     m.instanceMatrix.needsUpdate = true;
@@ -6132,7 +6135,7 @@ function spawnDebris(type, x, y, z, vx, vy, vz, sx, sy, sz, color, bounce, life)
   var d = T.pool[T.cursor];
   var idx = T.cursor;
   T.cursor = (T.cursor + 1) % T.pool.length;
-  d.active = true; d.rest = false; d.age = 0; d.life = life || 34;
+  d.active = true; d.rest = false; d.settled = false; d.age = 0; d.life = life || 34;
   d.x = x; d.y = y; d.z = z; d.vx = vx; d.vy = vy; d.vz = vz;
   d.rx = rand(0,6.28); d.ry = rand(0,6.28); d.rz = rand(0,6.28);
   d.avx = rand(-7,7); d.avy = rand(-7,7); d.avz = rand(-7,7);
@@ -6145,6 +6148,7 @@ function spawnDebris(type, x, y, z, vx, vy, vz, sx, sy, sz, color, bounce, life)
 function updateDebris(dt){
   Object.keys(debrisTypes).forEach(function(name){
     var T = debrisTypes[name];
+    var wrote = false;
     T.pool.forEach(function(d, i){
       if (d.active){
         d.age += dt;
@@ -6173,6 +6177,7 @@ function updateDebris(dt){
         }
       }
       if (!d.active && d.hidden) return;
+      if (d.active && d.rest && d.settled) return;
       if (d.active){
         d.hidden = false;
         dummy.position.set(d.x, d.y, d.z);
@@ -6184,8 +6189,10 @@ function updateDebris(dt){
       }
       dummy.updateMatrix();
       T.mesh.setMatrixAt(i, dummy.matrix);
+      d.settled = d.active && d.rest;
+      wrote = true;
     });
-    T.mesh.instanceMatrix.needsUpdate = true;
+    if (wrote) T.mesh.instanceMatrix.needsUpdate = true;
     if (T.colorDirty && T.mesh.instanceColor){
       T.mesh.instanceColor.needsUpdate = true; T.colorDirty = false;
     }
@@ -6218,11 +6225,12 @@ function makeBurst(count, size, additive, gravity){
   scene.add(points);
   var pool = [];
   for (var j=0;j<count;j++) pool.push({ life:0, max:1, x:0,y:-30,z:0, vx:0,vy:0,vz:0, r:1,g:1,b:1 });
-  return { geo:geo, pos:posArr, col:colArr, pool:pool, cursor:0, gravity:gravity };
+  return { geo:geo, pos:posArr, col:colArr, pool:pool, cursor:0, gravity:gravity, active:false };
 }
 var dustBurst = makeBurst(700, 0.42, false, -2.4);
 var sparkBurst = makeBurst(500, 0.17, true, -15);
 function spawnBurst(sys, x, y, z, color, n, spread, up, life){
+  sys.active = true;
   tmpColor.set(color);
   for (var i=0;i<n;i++){
     var p = sys.pool[sys.cursor];
@@ -6235,8 +6243,11 @@ function spawnBurst(sys, x, y, z, color, n, spread, up, life){
   }
 }
 function updateBurst(sys, dt){
+  if (!sys.active) return;
+  var anyAlive = false;
   sys.pool.forEach(function(p, i){
     if (p.life > 0){
+      anyAlive = true;
       p.life -= dt;
       p.vy += sys.gravity*dt;
       var dragF = Math.exp(-1.6*dt);
@@ -6250,6 +6261,7 @@ function updateBurst(sys, dt){
   });
   sys.geo.attributes.position.needsUpdate = true;
   sys.geo.attributes.color.needsUpdate = true;
+  if (!anyAlive) sys.active = false;
 }
 
 /* ---------- street lamps: topple, flicker, go dark ---------- */
@@ -6351,7 +6363,7 @@ poleGlowGeo.attributes.position.needsUpdate = true;
 poleGlowGeo.attributes.color.needsUpdate = true;
 /* a small pool of real lights follows the nearest lit lamps */
 var lampPool = [];
-for (var lp=0; lp<4; lp++){
+for (var lp=0; lp<(isTouch ? 2 : 3); lp++){
   var pl = new THREE.PointLight(0xffb45e, 55, 34, 1.8);
   pl.position.set(0, -20, 0);
   scene.add(pl);
@@ -7031,7 +7043,7 @@ function updatePeople(dt){
     }
     p.x = clamp(p.x, -TOWN_HALF-4, TOWN_HALF+4);
     p.z = clamp(p.z, -TOWN_HALF-4, TOWN_HALF+4);
-    writePersonMatrix(p, i);
+    if (distAuto < 150 || (frameCount + i) % 4 === 0) writePersonMatrix(p, i);
   });
   peopleBody.instanceMatrix.needsUpdate = true;
   peopleHead.instanceMatrix.needsUpdate = true;
@@ -7797,7 +7809,7 @@ function spriteTex(inner, outer){
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   });
 }
-var RAIN = isTouch ? 1400 : 2600;
+var RAIN = isTouch ? 950 : 1700;
 var rainGeo = new THREE.BufferGeometry();
 var rainPos = new Float32Array(RAIN*3);
 for (var ri=0; ri<RAIN; ri++){
@@ -7842,7 +7854,9 @@ scene.add(smoke);
 var smokePool = [];
 for (var spi=0; spi<SMOKE; spi++) smokePool.push({ life:0, max:1, x:0, y:-10, z:0, vx:0, vy:0, vz:0 });
 var smokeCursor = 0;
+var smokeActive = false;
 function spawnSmoke(x, y, z, vx, vy, vz, life){
+  smokeActive = true;
   var p = smokePool[smokeCursor]; smokeCursor = (smokeCursor+1) % SMOKE;
   p.life = life; p.max = life; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz;
 }
@@ -7859,11 +7873,14 @@ var skidMesh = new THREE.Mesh(skidGeo, new THREE.MeshBasicMaterial({
 skidMesh.frustumCulled = false; skidMesh.renderOrder = 2;
 scene.add(skidMesh);
 var skidSegments = []; // {ax,az,bx,bz,cx,cz,dx,dz,age}
+var skidDrawn = 0;
 function addSkid(ax, az, bx, bz, cx, cz, dx, dz){
   skidSegments.push({ ax:ax, az:az, bx:bx, bz:bz, cx:cx, cz:cz, dx:dx, dz:dz, age:0 });
   if (skidSegments.length > SKID_MAX) skidSegments.shift();
 }
 function rebuildSkids(dt){
+  if (skidSegments.length === 0 && skidDrawn === 0) return;
+  if (dt === 0 && skidDrawn > 0) return;
   var n = 0;
   for (var i=skidSegments.length-1; i>=0; i--){
     skidSegments[i].age += dt;
@@ -7882,13 +7899,16 @@ function rebuildSkids(dt){
   skidGeo.setDrawRange(0, n);
   skidGeo.attributes.position.needsUpdate = true;
   skidGeo.attributes.color.needsUpdate = true;
+  skidDrawn = n;
 }
 
 /* ---------- 6 + 10. Post: bloom, then background-only motion blur ---------- */
 var composer = new THREE.EffectComposer(renderer);
 composer.addPass(new THREE.RenderPass(scene, camera));
 var bloom = new THREE.UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth/2, window.innerHeight/2), 0.72, 0.55, 0.62);
+  new THREE.Vector2(window.innerWidth/4, window.innerHeight/4), 0.72, 0.55, 0.62);
+var bloomSetSize = bloom.setSize.bind(bloom);
+bloom.setSize = function(w, h){ bloomSetSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); };
 composer.addPass(bloom);
 var blurPass = new THREE.ShaderPass({
   uniforms: { tDiffuse: { value: null }, uAmount: { value: 0 } },
@@ -7933,7 +7953,9 @@ function renderReflection(){
   roadsGroup.visible = false; beam.visible = false;
   routeRibbon.visible = false; destBeam.visible = false;
   rain.visible = false; smoke.visible = false; skidMesh.visible = false;
-  fareBeam.visible = false;
+  fareBeam.visible = false; fare.visible = false;
+  peopleBody.visible = false; peopleHead.visible = false;
+  peopleArm.visible = false; peopleCap.visible = false;
   renderer.clippingPlanes = [clipPlane];
   renderer.setRenderTarget(reflRT);
   renderer.render(scene, virtualCam);
@@ -7941,7 +7963,9 @@ function renderReflection(){
   renderer.clippingPlanes = [];
   roadsGroup.visible = true; rain.visible = true; smoke.visible = true;
   routeRibbon.visible = !!route; destBeam.visible = true;
-  skidMesh.visible = true; fareBeam.visible = true;
+  skidMesh.visible = true; fareBeam.visible = true; fare.visible = true;
+  peopleBody.visible = true; peopleHead.visible = true;
+  peopleArm.visible = true; peopleCap.visible = true;
   beam.visible = effects.beams;
 }
 
@@ -8455,8 +8479,9 @@ function setTier(tier){
   directRender = tier >= 2 || softwareRenderer;
   var dpr = window.devicePixelRatio || 1;
   var pr = softwareRenderer ? 0.45
-    : tier === 0 ? Math.min(dpr, 1.75)
-    : tier === 1 ? Math.min(dpr, 1.5) : 1.15;
+    : tier === 0 ? Math.min(dpr, isTouch ? 1.35 : 1.5)
+    : tier === 1 ? Math.min(dpr, isTouch ? 1.15 : 1.25)
+    : Math.min(dpr, 1);
   renderer.setPixelRatio(pr);
   composer.setPixelRatio(pr);
   onResize();
@@ -8517,9 +8542,15 @@ function govern(dtMs){
   }
 }
 
+var hudCache = {};
+function setHudText(key, node, value){
+  if (hudCache[key] !== value){ hudCache[key] = value; node.textContent = value; }
+}
+
 /* ---------- main loop ---------- */
 var lastNow = performance.now();
 var frameCount = 0;
+var moonCellX = 1e9, moonCellZ = 1e9;
 var accumulator = 0;
 var FIXED = 1/120;
 function animate(){
@@ -8600,37 +8631,46 @@ function animate(){
     rebuildSkids(dt);
 
     /* smoke pool update */
-    smokePool.forEach(function(p, i){
-      if (p.life > 0){
-        p.life -= dt;
-        p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
-        p.vx *= Math.exp(-1.4*dt); p.vz *= Math.exp(-1.4*dt); p.vy *= Math.exp(-0.8*dt);
-      }
-      var t = p.max > 0 ? clamp(p.life/p.max, 0, 1) : 0;
-      smokePos[i*3] = p.x; smokePos[i*3+1] = p.life > 0 ? p.y : -10; smokePos[i*3+2] = p.z;
-      smokeSize[i] = lerp(2.6, 0.7, t);
-      smokeAlpha[i] = 0.42 * Math.sin(t*Math.PI);
-    });
-    smokeGeo.attributes.position.needsUpdate = true;
-    smokeGeo.attributes.aSize.needsUpdate = true;
-    smokeGeo.attributes.aAlpha.needsUpdate = true;
+    if (smokeActive && dt > 0){
+      var smokeAlive = false;
+      smokePool.forEach(function(p, i){
+        if (p.life > 0){
+          smokeAlive = true;
+          p.life -= dt;
+          p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
+          p.vx *= Math.exp(-1.4*dt); p.vz *= Math.exp(-1.4*dt); p.vy *= Math.exp(-0.8*dt);
+        }
+        var t = p.max > 0 ? clamp(p.life/p.max, 0, 1) : 0;
+        smokePos[i*3] = p.x; smokePos[i*3+1] = p.life > 0 ? p.y : -10; smokePos[i*3+2] = p.z;
+        smokeSize[i] = lerp(2.6, 0.7, t);
+        smokeAlpha[i] = 0.42 * Math.sin(t*Math.PI);
+      });
+      smokeGeo.attributes.position.needsUpdate = true;
+      smokeGeo.attributes.aSize.needsUpdate = true;
+      smokeGeo.attributes.aAlpha.needsUpdate = true;
+      if (!smokeAlive) smokeActive = false;
+    }
 
     /* rain fall + wrap */
-    for (var i2=0;i2<RAIN;i2++){
-      rainPos[i2*3+1] -= (17 + (i2%5)) * dt;
-      rainPos[i2*3] += 2.2*dt;
-      if (rainPos[i2*3+1] < 0){
-        rainPos[i2*3+1] = rand(26, 34);
-        rainPos[i2*3] = camera.position.x + rand(-55, 55);
-        rainPos[i2*3+2] = camera.position.z + rand(-55, 55);
+    if (dt > 0){
+      for (var i2=0;i2<RAIN;i2++){
+        rainPos[i2*3+1] -= (17 + (i2%5)) * dt;
+        rainPos[i2*3] += 2.2*dt;
+        if (rainPos[i2*3+1] < 0){
+          rainPos[i2*3+1] = rand(26, 34);
+          rainPos[i2*3] = camera.position.x + rand(-55, 55);
+          rainPos[i2*3+2] = camera.position.z + rand(-55, 55);
+        }
       }
+      rainGeo.attributes.position.needsUpdate = true;
     }
-    rainGeo.attributes.position.needsUpdate = true;
 
-    updatePeople(dt);
-    updateProps(dt);
-    updateRoute(dt);
-    checkMission();
+    if (dt > 0){
+      updatePeople(dt);
+      updateProps(dt);
+      updateRoute(dt);
+      checkMission();
+    }
 
     /* fare beacon life */
     fareRing.scale.setScalar(1 + Math.sin(elapsed*4)*0.1);
@@ -8641,33 +8681,43 @@ function animate(){
     finial.material.emissiveIntensity = 1.4 + Math.sin(elapsed*2.4)*0.6;
     reflUniforms.uTime.value = elapsed;
 
-    moon.position.set(pos.x + 38, 52, pos.z - 30);
-    moon.target.position.copy(pos);
-    moon.target.updateMatrixWorld();
+    var moonSnapX = Math.round(pos.x/2)*2, moonSnapZ = Math.round(pos.z/2)*2;
+    if (moonSnapX !== moonCellX || moonSnapZ !== moonCellZ){
+      moonCellX = moonSnapX; moonCellZ = moonSnapZ;
+      moon.position.set(moonSnapX + 38, 52, moonSnapZ - 30);
+      moon.target.position.set(moonSnapX, 0, moonSnapZ);
+      moon.target.updateMatrixWorld();
+    }
+    if (!mapOpen && frameCount % 2 === 0) renderer.shadowMap.needsUpdate = true;
     updateCamera(dt);
 
     /* HUD */
-    el.scoreVal.textContent = Math.floor(score).toLocaleString('en-IN');
-    el.combo.textContent = combo > 1.05 ? 'Combo x' + combo.toFixed(1) : '';
-    el.timeVal.textContent = gameMode === 'mission' ? Math.ceil(timeLeft) : '\u221e';
-    el.timeVal.className = 'value' + (gameMode === 'mission' && timeLeft <= 10 && state === 'playing' ? ' low' : '');
-    el.fareVal.textContent = 'Fares: ' + fares;
-    el.speedVal.textContent = Math.round(speed*3.4);
-    el.driftTag.style.opacity = drifting ? 1 : 0;
-    el.driftTag.textContent = slipDeg > 42 ? 'FULL SEND!' : 'DRIFT!';
+    setHudText('score', el.scoreVal, Math.floor(score).toLocaleString('en-IN'));
+    setHudText('combo', el.combo, combo > 1.05 ? 'Combo x' + combo.toFixed(1) : '');
+    setHudText('time', el.timeVal, gameMode === 'mission' ? String(Math.ceil(timeLeft)) : '\u221e');
+    var timeClass = 'value' + (gameMode === 'mission' && timeLeft <= 10 && state === 'playing' ? ' low' : '');
+    if (hudCache.timeClass !== timeClass){ hudCache.timeClass = timeClass; el.timeVal.className = timeClass; }
+    setHudText('fares', el.fareVal, 'Fares: ' + fares);
+    setHudText('speed', el.speedVal, String(Math.round(speed*3.4)));
+    var driftOpacity = drifting ? '1' : '0';
+    if (hudCache.driftOpacity !== driftOpacity){
+      hudCache.driftOpacity = driftOpacity;
+      el.driftTag.style.opacity = driftOpacity;
+    }
+    if (drifting) setHudText('drift', el.driftTag, slipDeg > 42 ? 'FULL SEND!' : 'DRIFT!');
     if (fareMsgTimer > 0){ fareMsgTimer -= dt; if (fareMsgTimer <= 0) el.fareMsg.style.opacity = 0; }
-    if (frameCount % (qualityTier > 0 ? 6 : 3) === 0){
-      drawMap(miniCanvas, mapView);
+    if (frameCount % (qualityTier > 0 ? 8 : 4) === 0){
       if (mapOpen) drawMap(bigCanvas, bigView);
+      else drawMap(miniCanvas, mapView);
     }
 
     /* audio follows the auto */
-    if (audio && !muted && state === 'playing'){
+    if (frameCount % 3 === 0 && audio && !muted && state === 'playing'){
       var rpm = 52 + Math.abs(fwdSpeed)*4.6 + (input.gas ? 26 : 0);
       audio.engine.frequency.setTargetAtTime(rpm, audio.ctx.currentTime, 0.05);
       audio.engineGain.gain.setTargetAtTime(0.035 + clamp(speed/31,0,1)*0.05, audio.ctx.currentTime, 0.08);
       audio.noiseGain.gain.setTargetAtTime(drifting ? 0.055 : 0, audio.ctx.currentTime, 0.06);
-    } else if (audio && state !== 'playing'){
+    } else if (frameCount % 3 === 0 && audio && state !== 'playing'){
       audio.engineGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1);
       audio.noiseGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1);
     }
@@ -8675,8 +8725,9 @@ function animate(){
     /* 10. background motion blur grows with speed, centre stays sharp */
     blurPass.uniforms.uAmount.value = (effects.blur && !reducedMotion && state === 'playing')
       ? clamp((speed - 13)/18, 0, 1) * 0.055 : 0;
+    blurPass.enabled = blurPass.uniforms.uAmount.value > 0.002;
 
-    if (effects.reflection && frameCount % 3 === 0) renderReflection();
+    if (!mapOpen && effects.reflection && frameCount % 4 === 0) renderReflection();
     if (directRender) renderer.render(scene, camera);
     else composer.render();
   } catch (err) {
