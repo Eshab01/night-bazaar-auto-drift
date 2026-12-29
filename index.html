@@ -257,6 +257,10 @@
   .mpBtn.danger { background:rgba(160,30,45,.25); border-color:rgba(255,120,130,.6); color:#ffd7da; }
   .mpStatus { font-size:13px !important; color:#cfe5ff !important; min-height:18px; margin:10px 0 0 !important; }
   .mpStatus.err { color:#ffb3ba !important; }
+  .mpNameHint { font-size:12px !important; color:#ffc456 !important; font-weight:700;
+    margin:6px 0 0 !important; }
+  .mpPanel input.needName { border-color:#ffc456; box-shadow:0 0 0 2px rgba(255,196,86,.3); }
+  .mpBtn.needsName { opacity:.5; }
   .mpFine { font-size:11.5px !important; color:#8fa3d9 !important; margin:10px 0 0 !important; }
   .mpLobby { margin-top:12px; text-align:center; border-top:1px solid rgba(143,194,255,.3); padding-top:12px; }
   .mpCodeLabel { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:#8fc2ff; font-weight:800; }
@@ -430,11 +434,14 @@
         <span class="sub2">create a room, race up to 3 friends</span>
         <span class="mpChevron">&#9662;</span></button>
       <div class="mpPanel hidden" id="mpPanel">
-        <label class="mpLabel" for="mpName">Your name</label>
-        <input id="mpName" maxlength="14" placeholder="e.g. Eshab" autocomplete="off" />
+        <label class="mpLabel" for="mpName">Your name *</label>
+        <input id="mpName" maxlength="14" placeholder="Add your name first"
+          autocomplete="off" aria-required="true" />
+        <p class="mpNameHint" id="mpNameHint">Add your name first. Friends see it
+          in the lobby and above your auto.</p>
         <div class="mpRow" id="mpJoinRow">
           <button class="mpBtn primary" id="mpCreateBtn">Create room</button>
-          <input id="mpCode" maxlength="4" placeholder="CODE" autocomplete="off"
+          <input id="mpCode" maxlength="9" placeholder="CODE" autocomplete="off"
             autocapitalize="characters" aria-label="4-letter room code" />
           <button class="mpBtn" id="mpJoinBtn">Join</button>
         </div>
@@ -448,9 +455,13 @@
           <button class="bigBtn mpStartBtn hidden" id="mpStartBtn">Start room<small>everyone spawns together at the plaza</small></button>
           <p class="mpWait hidden" id="mpWait">Waiting for the room owner to start&hellip;</p>
           <button class="mpBtn danger" id="mpLeaveLobbyBtn">Leave room</button>
+          <p class="mpFine">Owner: keep this tab open and in front while friends
+            join. A backgrounded or sleeping tab can stop answering.</p>
         </div>
         <p class="mpFine">Peer to peer, no account. Only your name, auto colour and
-          driving are shared with people in the room.</p>
+          driving are shared with people in the room. Some strict networks block
+          peer-to-peer: if joining keeps failing at the connecting stage, try
+          mobile data instead of Wi-Fi on one device.</p>
       </div>
     </div>
     <button class="installBtn hidden" id="installBtn">&#11015; Install app</button>
@@ -8919,7 +8930,8 @@ var mp = {
   selfName:'', lastAction:null, createTries:0, joinTimer:0,
   destroyed:[], pendingDestroyed:[], race:null, countdownUntil:0,
   inputLock:false, sendTimer:0, pingTimer:0, listTimer:0, raceSeq:0,
-  intentionalLeave:false, listSig:''
+  intentionalLeave:false, listSig:'', joinSeq:0, retryTimer:0, helloTimer:0,
+  hostRecoverTimer:0, recoverTries:0, brokerDown:false, hostWasHidden:false
 };
 var mpRemotes = {};
 var mpSelfDot = '#ffd23e';
@@ -8929,7 +8941,7 @@ var mpEls = {};
  'mpStatus','mpRetryBtn','mpLobby','mpBigCode','mpCopyBtn','mpLobbyPlayers',
  'mpStartBtn','mpWait','mpLeaveLobbyBtn','mpJoinRow','mpHud','mpHudHead',
  'mpHudTitle','mpHudCount','mpHudPlayers','mpRaceBtn','mpRaceStatus',
- 'mpCopyHudBtn','mpLeaveBtn','mpCountdown','soloBtns'].forEach(function(id){
+ 'mpCopyHudBtn','mpLeaveBtn','mpCountdown','soloBtns','mpNameHint'].forEach(function(id){
   mpEls[id] = document.getElementById(id);
 });
 var MP_IDX = {
@@ -9002,13 +9014,39 @@ function mpSetStatus(msg, isError){
 function mpShowRetry(show){
   if (mpEls.mpRetryBtn) mpEls.mpRetryBtn.classList.toggle('hidden', !show);
 }
-function mpSanitizeName(raw){
+function mpSanitizeName(raw, fallback){
   var name = String(raw || '').replace(/[<>&"']/g, '').trim().slice(0, 14);
-  return name || 'Player';
+  return name || fallback || '';
 }
 function mpSelfNameFromField(){
   mp.selfName = mpSanitizeName(mpEls.mpName ? mpEls.mpName.value : '');
   return mp.selfName;
+}
+/* A name is mandatory: no default or blank names in the lobby. The
+   create/join buttons stay tappable so a tap can explain itself, but
+   they are dimmed and blocked until a name is present. */
+function mpNameGate(){
+  var name = mpSanitizeName(mpEls.mpName ? mpEls.mpName.value : '');
+  var missing = !name;
+  if (mpEls.mpNameHint) mpEls.mpNameHint.classList.toggle('hidden', !missing);
+  if (mpEls.mpName) mpEls.mpName.classList.toggle('needName', missing);
+  [mpEls.mpCreateBtn, mpEls.mpJoinBtn].forEach(function(btn){
+    if (!btn) return;
+    btn.classList.toggle('needsName', missing);
+    btn.setAttribute('aria-disabled', missing ? 'true' : 'false');
+  });
+  return name;
+}
+function mpRequireName(){
+  var name = mpNameGate();
+  if (name){ mp.selfName = name; return name; }
+  mpExpandPanel(true);
+  mpSetStatus('Add your name first, then create or join a room.', true);
+  if (mpEls.mpName){
+    try { mpEls.mpName.scrollIntoView({ block:'center' }); } catch (e) {}
+    mpEls.mpName.focus();
+  }
+  return '';
 }
 function mpGenCode(){
   var letters = 'ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -9016,7 +9054,28 @@ function mpGenCode(){
   for (var i=0;i<4;i++) code += letters[Math.floor(Math.random()*letters.length)];
   return code;
 }
-function mpPeerId(code){ return 'night-bazaar-auto-drift-' + code.toLowerCase(); }
+function mpNormalizeCode(raw){
+  return String(raw || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+}
+function mpPeerId(code){ return 'night-bazaar-auto-drift-' + mpNormalizeCode(code).toLowerCase(); }
+/* Identical broker + ICE settings on host and guest. Several public
+   STUN servers help desktop-to-mobile across different networks find
+   a direct path; the PeerJS TURN relays stay as the fallback for
+   strict NATs. A fresh copy each time so PeerJS cannot mutate it. */
+var MP_PEER_OPTS = {
+  debug:0, host:'0.peerjs.com', port:443, path:'/', secure:true,
+  config:{ sdpSemantics:'unified-plan', iceServers:[
+    { urls:'stun:stun.l.google.com:19302' },
+    { urls:'stun:stun1.l.google.com:19302' },
+    { urls:'stun:stun2.l.google.com:19302' },
+    { urls:'stun:stun3.l.google.com:19302' },
+    { urls:'stun:stun4.l.google.com:19302' },
+    { urls:'stun:stun.cloudflare.com:3478' },
+    { urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],
+      username:'peerjs', credential:'peerjsp' }
+  ] }
+};
+function mpPeerOpts(){ return JSON.parse(JSON.stringify(MP_PEER_OPTS)); }
 function mpInviteText(){
   /* The public home of the game; opening the link pre-fills the code. */
   return 'Join my Night Bazaar Auto Drift room: ' +
@@ -9479,6 +9538,7 @@ function mpCancelRace(text){
 }
 /* ----- room lifecycle ----- */
 function mpDestroyPeer(){
+  mp.joinSeq++; /* invalidate callbacks from the peer being torn down */
   Object.keys(mp.conns).forEach(function(slot){
     try { mp.conns[slot].close(); } catch (e) {}
   });
@@ -9486,10 +9546,14 @@ function mpDestroyPeer(){
   if (mp.hostConn){ try { mp.hostConn.close(); } catch (e) {} mp.hostConn = null; }
   if (mp.peer){ try { mp.peer.destroy(); } catch (e) {} mp.peer = null; }
   if (mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer = 0; }
+  if (mp.retryTimer){ clearTimeout(mp.retryTimer); mp.retryTimer = 0; }
+  if (mp.helloTimer){ clearInterval(mp.helloTimer); mp.helloTimer = 0; }
 }
 function mpExitRoom(message, isError){
   if (mp.leaving) return;
   mp.leaving = true;
+  if (mp.hostRecoverTimer){ clearTimeout(mp.hostRecoverTimer); mp.hostRecoverTimer = 0; }
+  mp.brokerDown = false; mp.hostWasHidden = false;
   mpDestroyPeer();
   Object.keys(mpRemotes).forEach(function(slot){ mpRemoveRemote(Number(slot)); });
   mp.inRoom = false; mp.isHost = false; mp.started = false;
@@ -9563,20 +9627,27 @@ function mpLibMissing(){
 function mpCreateRoom(){
   if (mp.inRoom || mp.connecting) return;
   initAudio();
-  mpSelfNameFromField();
-  if (mpLibMissing()){ mp.lastAction = mpCreateRoom; return; }
+  if (!mpRequireName()) return;
   mp.lastAction = mpCreateRoom;
+  if (mpLibMissing()) return;
   mp.connecting = true;
   mp.isHost = true;
   mp.createTries = 0;
+  mp.recoverTries = 0;
   mpShowRetry(false);
-  mpSetStatus('Creating your room...');
-  mpTryCreate();
+  mpTryCreate(null);
 }
-function mpTryCreate(){
-  mp.code = mpGenCode();
+/* fixedCode re-registers the same room after a broker drop; a fresh
+   room only shows its code once the broker confirms registration. */
+function mpTryCreate(fixedCode){
+  var mySeq = ++mp.joinSeq;
+  mp.code = fixedCode || mpGenCode();
+  var recovering = !!fixedCode && mp.inRoom;
+  mpSetStatus(recovering
+    ? 'Re-registering room ' + mp.code + ' with the room service...'
+    : 'Creating room · contacting the room service... (your code appears once the room is live)');
   var peer;
-  try { peer = new Peer(mpPeerId(mp.code), { debug:0 }); }
+  try { peer = new Peer(mpPeerId(mp.code), mpPeerOpts()); }
   catch (e){
     mp.connecting = false;
     mpSetStatus('Multiplayer is not supported in this browser. Solo play still works.', true);
@@ -9584,17 +9655,80 @@ function mpTryCreate(){
     return;
   }
   mp.peer = peer;
-  mp.joinTimer = setTimeout(function(){
-    if (!mp.connecting || mp.peer !== peer) return;
+  var opened = false;
+  function stale(){ return mySeq !== mp.joinSeq || mp.peer !== peer; }
+  function failCreate(kind, errType){
+    if (stale() || opened) return;
+    if (mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer = 0; }
+    if (kind === 'unavailable-id' && !fixedCode && mp.createTries < 6){
+      mp.createTries++;
+      mpSetStatus('That code was taken, trying another...');
+      mpDestroyPeer();
+      mp.retryTimer = setTimeout(function(){
+        if (mp.connecting) mpTryCreate(null);
+      }, 400);
+      return;
+    }
+    if (kind === 'unavailable-id' && fixedCode && mp.recoverTries < 5){
+      /* the dropped registration has not expired yet; keep the code */
+      mp.recoverTries++;
+      mpSetStatus('Room ' + mp.code + ' is still clearing on the room service, ' +
+        'retrying the same code (' + mp.recoverTries + ' of 5)...');
+      mpDestroyPeer();
+      mp.retryTimer = setTimeout(function(){
+        if (mp.inRoom && mp.isHost) mpTryCreate(fixedCode);
+      }, 2500);
+      return;
+    }
+    if ((kind === 'broker' || kind === 'timeout') && !fixedCode && mp.createTries < 2){
+      mp.createTries++;
+      mpSetStatus('Room service did not answer, retrying (' +
+        (mp.createTries + 1) + ' of 3)...');
+      mpDestroyPeer();
+      mp.retryTimer = setTimeout(function(){
+        if (mp.connecting) mpTryCreate(null);
+      }, 1500 * mp.createTries);
+      return;
+    }
     mpDestroyPeer();
     mp.connecting = false;
-    mpSetStatus('Could not reach the room service. Check your connection and retry, or play solo.', true);
+    if (recovering){
+      mpExitRoom('Room ' + mp.code + ' could not reconnect to the room service' +
+        (errType ? ' (' + errType + ')' : '') +
+        '. Create a new room and share the new code.', true);
+      mp.lastAction = mpCreateRoom;
+      mpShowRetry(true);
+      return;
+    }
+    mpSetStatus(kind === 'browser-incompatible'
+      ? 'This browser does not support peer-to-peer play. Solo play still works.'
+      : 'Could not create a room: the room service did not answer' +
+        (errType ? ' (' + errType + ')' : '') +
+        '. Check your connection and retry, or play solo.', true);
     mpShowRetry(true);
-  }, 15000);
+  }
+  mp.joinTimer = setTimeout(function(){ failCreate('timeout'); }, 12000);
+  /* guest handler attached before registration completes */
+  peer.on('connection', function(conn){ mpHostAccept(conn); });
   peer.on('open', function(){
-    if (mp.peer !== peer) return;
-    clearTimeout(mp.joinTimer); mp.joinTimer = 0;
+    if (stale()) return;
+    if (mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer = 0; }
+    if (opened || (mp.inRoom && mp.isHost && !recovering)){
+      /* broker reconnected under the same peer: roster stays as it is */
+      mp.brokerDown = false;
+      if (mp.hostRecoverTimer){ clearTimeout(mp.hostRecoverTimer); mp.hostRecoverTimer = 0; }
+      mpSetStatus('Room ' + mp.code + ' is back online. Friends can join again.');
+      return;
+    }
+    opened = true;
     mp.connecting = false;
+    mp.brokerDown = false;
+    mp.recoverTries = 0;
+    if (recovering){
+      mpSetLobbyUI();
+      mpSetStatus('Room ' + mp.code + ' is back online. Friends can join again.');
+      return;
+    }
     mp.inRoom = true;
     mp.started = false;
     mp.selfSlot = 0;
@@ -9602,34 +9736,65 @@ function mpTryCreate(){
     mp.players = [{ slot:0, name:mp.selfName, host:true }];
     mpApplySelfColor();
     mpSetLobbyUI();
-    mpSetStatus('Room ready. Share the code or invite link, then tap Start room when everyone is in.');
+    mpSetStatus('Room ready. Share the code or invite link, then tap Start room when everyone is in. Keep this tab open and in front while friends join.');
   });
-  peer.on('connection', function(conn){ mpHostAccept(conn); });
   peer.on('disconnected', function(){
-    try { peer.reconnect(); } catch (e) {}
+    if (stale()) return;
+    if (opened || mp.inRoom) mpHostBrokerDown(peer);
+    else { try { peer.reconnect(); } catch (e) {} }
   });
   peer.on('error', function(err){
-    if (mp.peer !== peer) return;
+    if (stale()) return;
     var type = err && err.type;
-    if (type === 'unavailable-id' && mp.createTries < 6){
-      mp.createTries++;
-      mpSetStatus('That code was taken, trying another...');
-      try { peer.destroy(); } catch (e) {}
-      mpTryCreate();
+    if (type === 'unavailable-id'){ failCreate('unavailable-id', type); return; }
+    if (type === 'browser-incompatible'){ failCreate('browser-incompatible', type); return; }
+    if (opened || mp.inRoom){
+      if (type === 'network' || type === 'server-error' ||
+          type === 'socket-error' || type === 'socket-closed')
+        mpHostBrokerDown(peer);
+      else
+        mpSetStatus('Room connection hiccup (' + (type || 'network') +
+          '). Friends already in can keep driving.');
       return;
     }
-    if (mp.inRoom){
-      mpSetStatus('Room connection hiccup (' + (type || 'network') + '). Friends already in can keep driving.');
-      return;
-    }
-    clearTimeout(mp.joinTimer); mp.joinTimer = 0;
-    mpDestroyPeer();
-    mp.connecting = false;
-    mpSetStatus(type === 'browser-incompatible'
-      ? 'This browser does not support peer-to-peer play. Solo play still works.'
-      : 'Could not create a room (' + (type || 'network error') + '). Check your connection and retry.', true);
-    mpShowRetry(true);
+    failCreate('broker', type);
   });
+}
+/* Broker socket dropped while hosting. Existing guests keep their
+   direct connections; new joins need the broker, so reconnect, and
+   if that does not take, re-register the same code (only when no
+   guest connection would be torn down by replacing the peer). */
+function mpHostBrokerDown(peer){
+  if (!mp.isHost || !mp.inRoom || mp.peer !== peer) return;
+  if (!mp.brokerDown){
+    mp.brokerDown = true;
+    mp.recoverTries = 0;
+    mpSetStatus('Room connection dropped. Reconnecting room ' + mp.code +
+      '... New friends cannot join until this clears. Keep this tab open and in front.', true);
+    if (mp.started) showFareMsg('Room connection dropped, reconnecting...');
+  }
+  try { peer.reconnect(); } catch (e) {}
+  if (mp.hostRecoverTimer) clearTimeout(mp.hostRecoverTimer);
+  mp.hostRecoverTimer = setTimeout(function(){
+    mp.hostRecoverTimer = 0;
+    if (!mp.brokerDown || !mp.inRoom || !mp.isHost || mp.peer !== peer) return;
+    if (peer.disconnected === false){
+      mp.brokerDown = false;
+      mpSetStatus('Room ' + mp.code + ' is back online. Friends can join again.');
+      return;
+    }
+    if (Object.keys(mp.conns).length){
+      mpSetStatus('Still reconnecting room ' + mp.code +
+        '. Friends already in can keep driving; new joins wait until this clears.', true);
+      mpHostBrokerDown(peer);
+      return;
+    }
+    mpSetStatus('Still reconnecting room ' + mp.code + ', re-registering it now...');
+    var code = mp.code;
+    mpDestroyPeer();
+    mp.connecting = true;
+    mpTryCreate(code);
+  }, 9000);
 }
 function mpHostAccept(conn){
   var admitted = false;
@@ -9638,13 +9803,25 @@ function mpHostAccept(conn){
   }, 12000);
   conn.on('data', function(msg){
     if (!msg || typeof msg !== 'object') return;
-    if (!admitted){
-      if (msg.t !== 'hello') return;
+    if (msg.t === 'hello'){
+      if (admitted){
+        /* guest re-sent hello because the welcome may not have landed */
+        if (conn.__mpSlot !== undefined) mpSendWelcome(conn, conn.__mpSlot);
+        return;
+      }
+      var name = mpSanitizeName(msg.name);
+      if (!name){
+        clearTimeout(helloTimer);
+        mpSafeSend(conn, { t:'needName' });
+        setTimeout(function(){ try { conn.close(); } catch (e) {} }, 350);
+        return;
+      }
       admitted = true;
       clearTimeout(helloTimer);
-      mpAdmitGuest(conn, mpSanitizeName(msg.name));
+      mpAdmitGuest(conn, name);
       return;
     }
+    if (!admitted) return;
     var slot = conn.__mpSlot;
     if (slot === undefined) return;
     mpHostHandle(msg, slot);
@@ -9659,7 +9836,16 @@ function mpHostAccept(conn){
       mpRemoveGuest(conn.__mpSlot, true);
   });
 }
+function mpSendWelcome(conn, slot){
+  mpSafeSend(conn, {
+    t:'welcome', slot:slot, code:mp.code, started:mp.started,
+    players:mpPublicRoster(), destroyed:mp.destroyed,
+    race:mp.race ? { id:mp.race.id, x:mp.race.x, z:mp.race.z } : null
+  });
+}
 function mpAdmitGuest(conn, name){
+  if (!mp.players.length && mp.selfName)
+    mp.players = [{ slot:0, name:mp.selfName, host:true }];
   var used = {};
   mp.players.forEach(function(p){ used[p.slot] = true; });
   var slot = -1;
@@ -9672,25 +9858,52 @@ function mpAdmitGuest(conn, name){
   conn.__mpSlot = slot;
   mp.conns[slot] = conn;
   mp.players.push({ slot:slot, name:name, host:false });
-  mpSafeSend(conn, {
-    t:'welcome', slot:slot, code:mp.code, started:mp.started,
-    players:mpPublicRoster(), destroyed:mp.destroyed,
-    race:mp.race ? { id:mp.race.id, x:mp.race.x, z:mp.race.z } : null
-  });
+  mpSendWelcome(conn, slot);
   mpBroadcast({ t:'roster', players:mpPublicRoster(), started:mp.started }, slot);
   mpSyncRemotes();
   mpRenderLists();
   if (mp.started) showFareMsg(name + ' joined the room');
   else mpSetStatus(name + ' joined. ' + mp.players.length + ' of 4 in the lobby.');
 }
+/* Join runs in three named stages so a screenshot shows exactly
+   where it failed: 1 room service, 2 direct connection to the
+   owner, 3 lobby handshake. Each stage has its own timeout and
+   the whole join retries with backoff before giving up. */
+var MP_JOIN_TRIES = 3;
+function mpJoinStageOf(kind){
+  if (kind === 'broker' || kind === 'broker-timeout') return 1;
+  if (kind === 'handshake-timeout') return 3;
+  return 2;
+}
+function mpJoinFailMessage(code, kind, errType){
+  var tail = errType ? ' (' + errType + ')' : '';
+  if (kind === 'unavailable')
+    return 'Stage 2 failed: room ' + code + ' was not found on the room service ' +
+      'after ' + MP_JOIN_TRIES + ' tries' + tail + '. The code is wrong, or the ' +
+      'owner closed the room or their tab went to sleep. Ask the owner to check ' +
+      'the room is still open, then retry.';
+  if (kind === 'broker' || kind === 'broker-timeout')
+    return 'Stage 1 failed: could not reach the room service after ' +
+      MP_JOIN_TRIES + ' tries' + tail + '. Check your internet connection and ' +
+      'retry. The room code was not the problem.';
+  if (kind === 'handshake-timeout')
+    return 'Stage 3 failed: connected to room ' + code + ', but the owner never ' +
+      'confirmed the join' + tail + '. Their tab may be backgrounded or frozen. ' +
+      'Ask the owner to bring the game to the front, then retry.';
+  return 'Stage 2 failed: room ' + code + ' exists, but the direct connection ' +
+    'to the owner never opened after ' + MP_JOIN_TRIES + ' tries' + tail + '. ' +
+    'One of the networks may be blocking peer-to-peer. Try mobile data instead ' +
+    'of Wi-Fi on one device, keep the owner tab in front, and retry.';
+}
 function mpJoinRoom(codeRaw){
   if (mp.inRoom || mp.connecting) return;
   initAudio();
-  mpSelfNameFromField();
-  var code = String(codeRaw || (mpEls.mpCode ? mpEls.mpCode.value : ''))
-    .toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  if (!mpRequireName()) return;
+  var code = mpNormalizeCode(codeRaw ||
+    (mpEls.mpCode ? mpEls.mpCode.value : ''));
   if (code.length !== 4){
     mpSetStatus('Enter the 4-letter room code your friend shared.', true);
+    if (mpEls.mpCode) mpEls.mpCode.focus();
     return;
   }
   if (mpEls.mpCode) mpEls.mpCode.value = code;
@@ -9700,69 +9913,189 @@ function mpJoinRoom(codeRaw){
   mp.isHost = false;
   mp.code = code;
   mpShowRetry(false);
-  mpSetStatus('Connecting to room ' + code + '...');
+  mpJoinAttempt(code, 1);
+}
+function mpJoinAttempt(code, attempt){
+  var mySeq = ++mp.joinSeq;
+  var stage = 'broker';
+  var settled = false;
+  mpSetStatus('Joining room ' + code + ' · stage 1 of 3, contacting the room ' +
+    'service (try ' + attempt + ' of ' + MP_JOIN_TRIES + ')...');
   var peer;
-  try { peer = new Peer({ debug:0 }); }
+  try { peer = new Peer(mpPeerOpts()); }
   catch (e){
     mp.connecting = false;
-    mpSetStatus('Multiplayer is not supported in this browser. Solo play still works.', true);
+    mpSetStatus('This browser does not support peer-to-peer play. Solo play still works.', true);
     mpShowRetry(true);
     return;
   }
   mp.peer = peer;
-  mp.joinTimer = setTimeout(function(){
-    if (!mp.connecting || mp.peer !== peer) return;
-    mpDestroyPeer();
-    mp.connecting = false;
-    mpSetStatus('Room ' + code + ' did not answer. Check the code, make sure the owner still has the room open, and retry.', true);
-    mpShowRetry(true);
-  }, 16000);
+  function stale(){ return mySeq !== mp.joinSeq || mp.peer !== peer; }
+  function armTimer(ms, kind){
+    if (mp.joinTimer) clearTimeout(mp.joinTimer);
+    mp.joinTimer = setTimeout(function(){ fail(kind); }, ms);
+  }
+  function fail(kind, errType){
+    if (settled || stale() || mp.inRoom || mp.leaving) return;
+    settled = true;
+    mpJoinAttemptFailed(code, attempt, kind, errType);
+  }
+  armTimer(10000, 'broker-timeout');
   peer.on('open', function(){
-    if (mp.peer !== peer) return;
-    var conn = peer.connect(mpPeerId(code), {
-      reliable:true, metadata:{ name:mp.selfName } });
+    if (settled || stale() || stage !== 'broker') return;
+    stage = 'connect';
+    mpSetStatus('Joining room ' + code + ' · stage 2 of 3, room service reached, ' +
+      'connecting to the owner (try ' + attempt + ' of ' + MP_JOIN_TRIES + ')...');
+    armTimer(14000, 'connect-timeout');
+    var conn;
+    try {
+      conn = peer.connect(mpPeerId(code), {
+        reliable:true, metadata:{ name:mp.selfName } });
+    } catch (e){ fail('connect-error'); return; }
     mp.hostConn = conn;
     conn.on('open', function(){
+      if (settled || stale()) return;
+      stage = 'handshake';
+      mpSetStatus('Joining room ' + code + ' · stage 3 of 3, connected to the ' +
+        'owner, joining the lobby...');
+      armTimer(9000, 'handshake-timeout');
       mpSafeSend(conn, { t:'hello', name:mp.selfName });
+      /* re-send hello until the welcome lands; the host dedupes */
+      if (mp.helloTimer) clearInterval(mp.helloTimer);
+      mp.helloTimer = setInterval(function(){
+        if (settled || stale() || mp.inRoom){
+          clearInterval(mp.helloTimer); mp.helloTimer = 0; return;
+        }
+        mpSafeSend(conn, { t:'hello', name:mp.selfName });
+      }, 2500);
     });
-    conn.on('data', function(msg){ mpGuestHandle(msg); });
+    conn.on('data', function(msg){
+      if (msg && (msg.t === 'welcome' || msg.t === 'full' || msg.t === 'needName'))
+        settled = true;
+      mpGuestHandle(msg);
+    });
     conn.on('close', function(){
       if (mp.leaving || mp.intentionalLeave) return;
       if (mp.inRoom){
-        mpExitRoom('Connection to the room was lost. Rejoin with code ' + code + ' if the owner still has it open.', true);
+        mpExitRoom('Connection to the room was lost. Rejoin with code ' + code +
+          ' if the owner still has it open.', true);
         mpShowRetry(true);
         mp.lastAction = function(){ mpJoinRoom(code); };
-      }
+      } else fail('closed');
     });
-    conn.on('error', function(){
+    conn.on('error', function(err){
       if (mp.inRoom && !mp.leaving)
         mpExitRoom('Connection to the room dropped. Rejoin with code ' + code + '.', true);
+      else fail('connect-error', err && err.type);
     });
   });
   peer.on('disconnected', function(){
-    try { peer.reconnect(); } catch (e) {}
+    if (stale()) return;
+    if (mp.inRoom){ try { peer.reconnect(); } catch (e) {} }
+    else if (stage === 'broker') fail('broker', 'disconnected');
+    /* mid-connect the direct channel can still open without the broker */
   });
   peer.on('error', function(err){
-    if (mp.peer !== peer || mp.leaving) return;
+    if (stale() || mp.leaving) return;
     var type = err && err.type;
-    if (type === 'peer-unavailable' && !mp.inRoom){
-      clearTimeout(mp.joinTimer); mp.joinTimer = 0;
-      mpDestroyPeer();
-      mp.connecting = false;
-      mpSetStatus('Room ' + code + ' not found. Check the code, or ask the owner to create the room again.', true);
-      mpShowRetry(true);
+    if (mp.inRoom){
+      if (type === 'network' || type === 'server-error' ||
+          type === 'socket-error' || type === 'socket-closed')
+        try { peer.reconnect(); } catch (e) {}
       return;
     }
-    if (!mp.inRoom){
-      clearTimeout(mp.joinTimer); mp.joinTimer = 0;
+    if (type === 'peer-unavailable') fail('unavailable', type);
+    else if (type === 'browser-incompatible'){
+      if (settled) return;
+      settled = true;
+      if (mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer = 0; }
       mpDestroyPeer();
       mp.connecting = false;
-      mpSetStatus(type === 'browser-incompatible'
-        ? 'This browser does not support peer-to-peer play. Solo play still works.'
-        : 'Could not connect (' + (type || 'network error') + '). Check your connection and retry.', true);
+      mpSetStatus('This browser does not support peer-to-peer play. Solo play still works.', true);
       mpShowRetry(true);
     }
+    else if (type === 'network' || type === 'server-error' ||
+             type === 'socket-error' || type === 'socket-closed' ||
+             type === 'ssl-unavailable' || type === 'invalid-key')
+      fail('broker', type);
+    else fail(stage === 'broker' ? 'broker' : 'connect-error', type);
   });
+}
+function mpJoinAttemptFailed(code, attempt, kind, errType){
+  if (mp.joinTimer){ clearTimeout(mp.joinTimer); mp.joinTimer = 0; }
+  mpDestroyPeer();
+  if (attempt < MP_JOIN_TRIES){
+    var wait = attempt === 1 ? 1500 : 3000;
+    mpSetStatus('Joining room ' + code + ' · stage ' + mpJoinStageOf(kind) +
+      ' did not answer yet' + (errType ? ' (' + errType + ')' : '') +
+      '. Retrying in ' + Math.round(wait / 1000) + 's, try ' + (attempt + 1) +
+      ' of ' + MP_JOIN_TRIES + '. Keep the owner tab open and in front.');
+    mp.retryTimer = setTimeout(function(){
+      if (mp.connecting && !mp.inRoom) mpJoinAttempt(code, attempt + 1);
+    }, wait);
+    return;
+  }
+  mp.connecting = false;
+  mpSetStatus(mpJoinFailMessage(code, kind, errType), true);
+  mpShowRetry(true);
+}
+/* Lightweight handshake self-test (?mptest=1): mocked connections,
+   no broker. Checks name gating, code normalization, stage error
+   wording and the host hello -> welcome exchange. */
+function mpSelfTest(){
+  if (mp.inRoom || mp.connecting) return;
+  var results = [];
+  function check(name, ok){ results.push((ok ? 'PASS ' : 'FAIL ') + name); }
+  check('code normalization', mpNormalizeCode(' t c-u p ') === 'TCUP');
+  check('blank name rejected', mpSanitizeName('   ') === '');
+  check('name trimmed', mpSanitizeName('  Eshab ') === 'Eshab');
+  check('peer id namespaced', mpPeerId('TCUP') === 'night-bazaar-auto-drift-tcup');
+  check('stage errors differ',
+    mpJoinFailMessage('TCUP', 'broker').indexOf('Stage 1') === 0 &&
+    mpJoinFailMessage('TCUP', 'unavailable').indexOf('Stage 2') === 0 &&
+    mpJoinFailMessage('TCUP', 'handshake-timeout').indexOf('Stage 3') === 0);
+  var saved = { players:mp.players, inRoom:mp.inRoom, isHost:mp.isHost,
+    started:mp.started, selfSlot:mp.selfSlot, code:mp.code, conns:mp.conns,
+    selfName:mp.selfName, destroyed:mp.destroyed, race:mp.race };
+  function fakeConn(){
+    var c = { sent:[], handlers:{},
+      on:function(ev, fn){ c.handlers[ev] = fn; },
+      send:function(m){ c.sent.push(m); },
+      close:function(){} };
+    return c;
+  }
+  mp.players = [{ slot:0, name:'Host', host:true }];
+  mp.inRoom = true; mp.isHost = true; mp.started = false; mp.selfSlot = 0;
+  mp.code = 'TEST'; mp.conns = {}; mp.selfName = 'Host';
+  mp.destroyed = []; mp.race = null;
+  var guest = fakeConn();
+  mpHostAccept(guest);
+  guest.handlers.data({ t:'hello', name:'  Guest ' });
+  check('host replies welcome with roster',
+    guest.sent.length === 1 && guest.sent[0].t === 'welcome' &&
+    guest.sent[0].slot === 1 && guest.sent[0].players.length === 2 &&
+    guest.sent[0].players[1].name === 'Guest');
+  guest.handlers.data({ t:'hello', name:'Guest' });
+  check('duplicate hello resends welcome, no double admit',
+    guest.sent.length === 2 && mp.players.length === 2);
+  var blank = fakeConn();
+  mpHostAccept(blank);
+  blank.handlers.data({ t:'hello', name:'   ' });
+  check('blank-name hello refused',
+    blank.sent.length === 1 && blank.sent[0].t === 'needName' &&
+    mp.players.length === 2);
+  mpRemoveRemote(1);
+  mp.players = saved.players; mp.inRoom = saved.inRoom; mp.isHost = saved.isHost;
+  mp.started = saved.started; mp.selfSlot = saved.selfSlot; mp.code = saved.code;
+  mp.conns = saved.conns; mp.selfName = saved.selfName;
+  mp.destroyed = saved.destroyed; mp.race = saved.race;
+  mp.listSig = '';
+  mpSetLobbyUI();
+  var ok = results.every(function(r){ return r.indexOf('PASS') === 0; });
+  mpExpandPanel(true);
+  mpSetStatus('Multiplayer self-test ' + (ok ? 'passed' : 'FAILED') + ': ' +
+    results.join(' · '), !ok);
+  if (window.console) console.log('[mp self-test]\n' + results.join('\n'));
 }
 
 /* ----- message handling ----- */
@@ -9806,7 +10139,7 @@ function mpApplyRoster(players, started){
     mp.players = players.filter(function(p){
       return p && p.slot >= 0 && p.slot < 4;
     }).map(function(p){
-      return { slot:p.slot, name:mpSanitizeName(p.name), host:!!p.host };
+      return { slot:p.slot, name:mpSanitizeName(p.name, 'Player'), host:!!p.host };
     });
   }
   if (typeof started === 'boolean') mp.started = started;
@@ -9846,7 +10179,7 @@ function mpHostHandle(msg, slot){
       break;
     case 'name': {
       var player = mpPlayerBySlot(slot);
-      if (player){
+      if (player && mpSanitizeName(msg.name)){
         player.name = mpSanitizeName(msg.name);
         mpBroadcast({ t:'roster', players:mpPublicRoster(), started:mp.started });
         mpSyncRemotes();
@@ -9869,6 +10202,8 @@ function mpGuestHandle(msg){
   switch (msg.t){
     case 'welcome': {
       clearTimeout(mp.joinTimer); mp.joinTimer = 0;
+      if (mp.helloTimer){ clearInterval(mp.helloTimer); mp.helloTimer = 0; }
+      if (mp.retryTimer){ clearTimeout(mp.retryTimer); mp.retryTimer = 0; }
       mp.connecting = false;
       mp.inRoom = true;
       mp.selfSlot = msg.slot;
@@ -9894,6 +10229,12 @@ function mpGuestHandle(msg){
       mp.connecting = false;
       mpSetStatus('Room ' + mp.code + ' is full (4 autos). Ask the owner to make space, or create your own room.', true);
       mpShowRetry(true);
+      break;
+    case 'needName':
+      clearTimeout(mp.joinTimer); mp.joinTimer = 0;
+      mpDestroyPeer();
+      mp.connecting = false;
+      mpRequireName();
       break;
     case 'roster':
       mpApplyRoster(msg.players, msg.started);
@@ -10159,9 +10500,25 @@ if (mpEls.mpCode){
   });
 }
 if (mpEls.mpName){
+  mpEls.mpName.addEventListener('input', mpNameGate);
+  mpEls.mpName.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (mpNormalizeCode(mpEls.mpCode ? mpEls.mpCode.value : '').length === 4)
+      mpJoinRoom();
+    else mpCreateRoom();
+  });
   mpEls.mpName.addEventListener('change', function(){
-    var name = mpSelfNameFromField();
-    if (!mp.inRoom) return;
+    var name = mpSanitizeName(this.value);
+    mpNameGate();
+    if (!mp.inRoom){ mp.selfName = name; return; }
+    if (!name){
+      this.value = mp.selfName;
+      mpNameGate();
+      mpSetStatus('Your name cannot be blank in a room.', true);
+      return;
+    }
+    mp.selfName = name;
     var self = mpPlayerBySlot(mp.selfSlot);
     if (self) self.name = name;
     if (mp.isHost){
@@ -10201,21 +10558,37 @@ window.addEventListener('beforeunload', function(){
     else if (mp.inRoom) mpSafeSend(mp.hostConn, { t:'leave' });
   } catch (e) {}
 });
-/* invite link: ?room=CODE pre-fills the join box */
+/* invite link: ?room=CODE pre-fills the join box, then takes the
+   identical mpJoinRoom path as a typed code */
 (function(){
+  mpNameGate();
   try {
     var params = new URLSearchParams(window.location.search);
     var code = params.get('room') || '';
     if (!code && window.location.hash.indexOf('room=') > -1)
       code = window.location.hash.split('room=')[1].split('&')[0];
-    code = String(code).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    code = mpNormalizeCode(decodeURIComponent(code));
     if (code.length === 4){
       if (mpEls.mpCode) mpEls.mpCode.value = code;
       mpExpandPanel(true);
-      mpSetStatus('Invite link for room ' + code + '. Add your name and tap Join.');
+      mpSetStatus(mpNameGate()
+        ? 'Invite link for room ' + code + '. Tap Join.'
+        : 'Invite link for room ' + code + '. Add your name first, then tap Join.');
     }
+    if (params.get('mptest') === '1') setTimeout(mpSelfTest, 300);
   } catch (e) {}
 })();
+/* warn the owner when they background the tab mid-room */
+document.addEventListener('visibilitychange', function(){
+  if (!mp.isHost || !mp.inRoom) return;
+  if (document.hidden){ mp.hostWasHidden = true; return; }
+  if (!mp.hostWasHidden) return;
+  mp.hostWasHidden = false;
+  if (mp.peer && mp.peer.disconnected) mpHostBrokerDown(mp.peer);
+  else mpSetStatus('Welcome back. While this tab was in the background, friends ' +
+    'may not have been able to join room ' + mp.code +
+    '. Keep it open and in front while they join.', true);
+});
 
 /* ---------- main loop ---------- */
 var lastNow = performance.now();
